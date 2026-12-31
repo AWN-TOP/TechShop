@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "703028644231",
+    "project_id": "techshop-c9812",
+    "storage_bucket": "techshop-c9812.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:703028644231:android:f91ef3571663dd11faab22",
+        "android_client_info": {
+          "package_name": "com.techshop.tech_shop"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBelgUKMCdgvfp2StWdPn9OXvfReH9SIvk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

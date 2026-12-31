@@ -9,14 +9,12 @@ import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (DefaultFirebaseOptions.isConfigured) {
-    try {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-    } catch (_) {
-      // Configuration Firebase invalide : l'écran de configuration s'affiche.
-    }
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (_) {
+    // Configuration Firebase invalide : l'écran de configuration s'affiche.
   }
   if (Firebase.apps.isEmpty) {
     runApp(const SetupRequiredApp());
