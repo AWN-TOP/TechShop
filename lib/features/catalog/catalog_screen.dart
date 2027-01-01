@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants.dart';
-import '../../shared/widgets/category_btn.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/tech_navbar.dart';
 import '../../shared/widgets/product_card.dart';
 import '../cart/cart_provider.dart';
 import 'catalog_service.dart';
@@ -24,6 +24,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
   String? _categoryId;
+  String? _categoryName;
 
   @override
   void dispose() {
@@ -69,8 +70,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
               final filtered = products.where((p) {
                 final matchesQuery = _query.isEmpty ||
                     p.name.toLowerCase().contains(_query.toLowerCase());
-                final matchesCategory =
-                    _categoryId == null || p.categoryId == _categoryId;
+                final matchesCategory = _categoryName == null ||
+                    (_categoryId != null
+                        ? p.categoryId == _categoryId
+                        : (categoryNames[p.categoryId] ?? '')
+                                .toLowerCase() ==
+                            _categoryName!.toLowerCase());
                 return matchesQuery && matchesCategory;
               }).toList();
 
@@ -116,38 +121,17 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       ),
                     ),
                   ),
-                  if (categories.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: SizedBox(
-                        height: 40,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: defaultPadding),
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: CategoryBtn(
-                                category: 'Tous',
-                                isActive: _categoryId == null,
-                                press: () =>
-                                    setState(() => _categoryId = null),
-                              ),
-                            ),
-                            for (final c in categories)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: CategoryBtn(
-                                  category: c.name,
-                                  isActive: _categoryId == c.id,
-                                  press: () =>
-                                      setState(() => _categoryId = c.id),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
+                  SliverToBoxAdapter(
+                    child: TechNavbar(
+                      selected: _categoryName,
+                      onSelected: (name) => setState(() {
+                        _categoryName = name;
+                        _categoryId = name == null
+                            ? null
+                            : _categoryIdForName(name, categories);
+                      }),
                     ),
+                  ),
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(defaultPadding,
@@ -212,6 +196,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
         },
       ),
     );
+  }
+
+  String? _categoryIdForName(
+      String name, List<ProductCategory> categories) {
+    for (final c in categories) {
+      if (c.name.toLowerCase() == name.toLowerCase()) return c.id;
+    }
+    // Catégorie pas encore créée dans Firestore : on filtre par nom.
+    return null;
   }
 
   void _openDetails(Product product) {

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../catalog/catalog_service.dart';
+import '../catalog/category_constants.dart';
 import '../catalog/models/category.dart';
 import '../catalog/models/product.dart';
 import '../orders/order_model.dart';
@@ -464,6 +465,19 @@ class _CategoriesTab extends StatelessWidget {
     }
   }
 
+  Future<void> _seedDefaults(BuildContext context) async {
+    final service = CatalogService();
+    for (final c in techCategories) {
+      await service.addCategory(c.name);
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Catégories TechShop créées avec succès')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final service = CatalogService();
@@ -479,8 +493,26 @@ class _CategoriesTab extends StatelessWidget {
             label: const Text('Catégorie'),
           ),
           body: categories.isEmpty
-              ? const Center(
-                  child: Text('Aucune catégorie. Ajoutez-en avec le bouton +.'),
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Aucune catégorie. Ajoutez-en avec le bouton +.',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton.icon(
+                          onPressed: () => _seedDefaults(context),
+                          icon: const Icon(Icons.auto_awesome),
+                          label: const Text(
+                              'Créer les catégories TechShop par défaut'),
+                        ),
+                      ],
+                    ),
+                  ),
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
@@ -490,7 +522,7 @@ class _CategoriesTab extends StatelessWidget {
                     final c = categories[i];
                     return Card(
                       child: ListTile(
-                        leading: const Icon(Icons.category_outlined),
+                        leading: Icon(categoryIcon(c.name)),
                         title: Text(c.name),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
