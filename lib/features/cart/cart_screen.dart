@@ -1,7 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants.dart';
+import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/network_image_with_loader.dart';
 import '../auth/auth_provider.dart';
 import '../orders/orders_service.dart';
 import 'cart_provider.dart';
@@ -39,7 +42,8 @@ class _CartScreenState extends State<CartScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Erreur lors de la commande. Réessayez.')),
+        const SnackBar(
+            content: Text('Erreur lors de la commande. Réessayez.')),
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -49,160 +53,175 @@ class _CartScreenState extends State<CartScreen> {
   @override
   Widget build(BuildContext context) {
     final cart = context.watch<CartProvider>();
-    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mon panier',
-            style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text('Panier (${cart.itemCount})'),
       ),
       body: cart.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.shopping_cart_outlined,
-                      size: 56, color: scheme.outline),
-                  const SizedBox(height: 12),
-                  const Text('Votre panier est vide',
-                      style:
-                          TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
+          ? Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const EmptyState(
+                  icon: Icons.shopping_bag_outlined,
+                  title: 'Votre panier est vide',
+                  subtitle: 'Ajoutez des produits depuis la boutique.',
+                ),
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: defaultPadding),
+                  child: OutlinedButton(
                     onPressed: () => context.go('/catalog'),
-                    child: const Text('Parcourir le catalogue'),
+                    child: const Text('Parcourir la boutique'),
                   ),
-                ],
-              ),
+                ),
+              ],
             )
           : Column(
               children: [
                 Expanded(
                   child: ListView.separated(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(defaultPadding),
                     itemCount: cart.items.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: defaultPadding),
                     itemBuilder: (context, i) {
                       final item = cart.items[i];
-                      return Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: Container(
-                                  width: 64,
-                                  height: 64,
-                                  color: scheme.surfaceContainerHighest,
-                                  child: item.imageUrl.trim().isEmpty
-                                      ? const Icon(Icons.image_outlined,
-                                          color: Colors.black26)
-                                      : Image.network(
-                                          item.imageUrl,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, _, _) =>
-                                              const Icon(
-                                                  Icons.broken_image_outlined,
-                                                  color: Colors.black26),
-                                        ),
+                      return Row(
+                        children: [
+                          SizedBox(
+                            width: 88,
+                            height: 88,
+                            child: NetworkImageWithLoader(
+                              item.imageUrl,
+                              radius: defaultBorderRadius,
+                            ),
+                          ),
+                          const SizedBox(width: defaultPadding),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${item.price.toStringAsFixed(2)} MAD',
+                                  style: const TextStyle(
+                                      color: priceColor,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12),
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
                                   children: [
-                                    Text(item.name,
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.w600)),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '${item.price.toStringAsFixed(2)} MAD',
-                                      style: TextStyle(color: scheme.primary),
+                                    _QuantityBtn(
+                                      icon: Icons.remove,
+                                      onTap: () => cart.updateQuantity(
+                                          item.productId,
+                                          item.quantity - 1),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12),
+                                      child: Text('${item.quantity}'),
+                                    ),
+                                    _QuantityBtn(
+                                      icon: Icons.add,
+                                      onTap: () => cart.updateQuantity(
+                                          item.productId,
+                                          item.quantity + 1),
                                     ),
                                   ],
                                 ),
-                              ),
-                              Row(
-                                children: [
-                                  IconButton(
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: () => cart.updateQuantity(
-                                        item.productId, item.quantity - 1),
-                                    icon: const Icon(Icons.remove_circle_outline),
-                                  ),
-                                  Text('${item.quantity}'),
-                                  IconButton(
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: () => cart.updateQuantity(
-                                        item.productId, item.quantity + 1),
-                                    icon: const Icon(Icons.add_circle_outline),
-                                  ),
-                                  IconButton(
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: () =>
-                                        cart.removeItem(item.productId),
-                                    icon: Icon(Icons.delete_outline,
-                                        color: scheme.error),
-                                  ),
-                                ],
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
+                          IconButton(
+                            onPressed: () =>
+                                cart.removeItem(item.productId),
+                            icon: const Icon(Icons.delete_outline,
+                                color: errorColor),
+                          ),
+                        ],
                       );
                     },
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                  decoration: BoxDecoration(
+                  padding: const EdgeInsets.all(defaultPadding),
+                  decoration: const BoxDecoration(
                     color: Colors.white,
-                    borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(24)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.06),
-                        blurRadius: 16,
-                        offset: const Offset(0, -4),
-                      ),
-                    ],
+                    border:
+                        Border(top: BorderSide(color: blackColor5)),
                   ),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('Total',
-                              style: TextStyle(fontSize: 16)),
-                          Text(
-                            '${cart.total.toStringAsFixed(2)} MAD',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: scheme.primary,
+                  child: SafeArea(
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment:
+                              MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('Total',
+                                style: TextStyle(color: blackColor60)),
+                            Text(
+                              '${cart.total.toStringAsFixed(2)} MAD',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: blackColor,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: _submitting ? null : _checkout,
-                        child: _submitting
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('Valider la commande'),
-                      ),
-                    ],
+                          ],
+                        ),
+                        const SizedBox(height: defaultPadding),
+                        ElevatedButton(
+                          onPressed: _submitting ? null : _checkout,
+                          child: _submitting
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white),
+                                )
+                              : const Text('Valider la commande'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _QuantityBtn extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _QuantityBtn({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          border: Border.all(color: blackColor10),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Icon(icon, size: 16),
+      ),
     );
   }
 }

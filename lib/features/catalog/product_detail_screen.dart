@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants.dart';
+import '../../shared/widgets/network_image_with_loader.dart';
 import '../cart/cart_provider.dart';
 import 'models/product.dart';
 
@@ -18,114 +20,156 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
-    final scheme = Theme.of(context).colorScheme;
     final outOfStock = product.stock <= 0;
 
     return Scaffold(
-      appBar: AppBar(title: Text(product.name)),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: 4 / 3,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  color: scheme.surfaceContainerHighest,
-                  child: product.imageUrl.trim().isEmpty
-                      ? const Icon(Icons.image_outlined,
-                          size: 64, color: Colors.black26)
-                      : Image.network(
-                          product.imageUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const Icon(
-                              Icons.broken_image_outlined,
-                              size: 64,
-                              color: Colors.black26),
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            expandedHeight: 340,
+            pinned: true,
+            backgroundColor: Colors.white,
+            leading: Padding(
+              padding: const EdgeInsets.all(8),
+              child: CircleAvatar(
+                backgroundColor: Colors.white,
+                child: IconButton(
+                  icon: const Icon(Icons.arrow_back, color: blackColor),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+            ),
+            flexibleSpace: FlexibleSpaceBar(
+              background: Padding(
+                padding: const EdgeInsets.all(defaultPadding),
+                child: SafeArea(
+                  child: NetworkImageWithLoader(
+                    product.imageUrl,
+                    radius: defaultBorderRadius,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(defaultPadding),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    product.name,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: defaultPadding / 2),
+                  Row(
+                    children: [
+                      Text(
+                        '${product.price.toStringAsFixed(2)} MAD',
+                        style: const TextStyle(
+                          color: priceColor,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 20,
                         ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              product.name,
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${product.price.toStringAsFixed(2)} MAD',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              outOfStock ? 'Rupture de stock' : 'En stock : ${product.stock}',
-              style: TextStyle(
-                color: outOfStock ? scheme.error : Colors.green.shade700,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              product.description.isEmpty
-                  ? 'Aucune description fournie.'
-                  : product.description,
-              style: const TextStyle(height: 1.5),
-            ),
-            const SizedBox(height: 28),
-            Row(
-              children: [
-                IconButton.outlined(
-                  onPressed: _quantity > 1
-                      ? () => setState(() => _quantity--)
-                      : null,
-                  icon: const Icon(Icons.remove),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    '$_quantity',
-                    style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                IconButton.outlined(
-                  onPressed: !outOfStock && _quantity < product.stock
-                      ? () => setState(() => _quantity++)
-                      : null,
-                  icon: const Icon(Icons.add),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: outOfStock
-                  ? null
-                  : () {
-                      context
-                          .read<CartProvider>()
-                          .addProduct(product, quantity: _quantity);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            '$_quantity × ${product.name} ajouté(s) au panier',
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: outOfStock
+                              ? errorColor.withValues(alpha: 0.12)
+                              : successColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        child: Text(
+                          outOfStock
+                              ? 'Rupture de stock'
+                              : 'En stock : ${product.stock}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: outOfStock ? errorColor : successColor,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      );
-                      Navigator.of(context).pop();
-                    },
-              icon: const Icon(Icons.add_shopping_cart),
-              label: Text(outOfStock ? 'Indisponible' : 'Ajouter au panier'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: defaultPadding),
+                  Text(
+                    product.description.isEmpty
+                        ? 'Aucune description fournie.'
+                        : product.description,
+                    style:
+                        const TextStyle(height: 1.5, color: blackColor60),
+                  ),
+                  const SizedBox(height: defaultPadding * 1.5),
+                  Row(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          border: Border.all(color: blackColor10),
+                          borderRadius:
+                              BorderRadius.circular(defaultBorderRadius),
+                        ),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              onPressed: _quantity > 1
+                                  ? () => setState(() => _quantity--)
+                                  : null,
+                              icon: const Icon(Icons.remove, size: 20),
+                            ),
+                            Text(
+                              '$_quantity',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600),
+                            ),
+                            IconButton(
+                              onPressed: !outOfStock &&
+                                      _quantity < product.stock
+                                  ? () => setState(() => _quantity++)
+                                  : null,
+                              icon: const Icon(Icons.add, size: 20),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: defaultPadding),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: outOfStock
+                              ? null
+                              : () {
+                                  context
+                                      .read<CartProvider>()
+                                      .addProduct(product,
+                                          quantity: _quantity);
+                                  ScaffoldMessenger.of(context)
+                                      .showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                          '$_quantity × ${product.name} ajouté(s) au panier'),
+                                    ),
+                                  );
+                                  Navigator.of(context).pop();
+                                },
+                          icon: const Icon(Icons.shopping_bag_outlined,
+                              size: 20),
+                          label: Text(
+                              outOfStock ? 'Indisponible' : 'Ajouter au panier'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

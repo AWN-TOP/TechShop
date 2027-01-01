@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants.dart';
 import 'auth_provider.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -59,12 +60,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(defaultPadding),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Form(
@@ -72,32 +72,29 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(Icons.shopping_bag_rounded,
-                        size: 56, color: scheme.primary),
-                    const SizedBox(height: 12),
-                    Text(
+                    const SizedBox(height: defaultPadding * 2),
+                    const Text(
                       'TechShop',
                       textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontFamily: grandisExtendedFont,
+                        fontSize: 32,
+                        fontWeight: FontWeight.w900,
+                        color: blackColor,
+                      ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
+                    const SizedBox(height: defaultPadding / 2),
+                    const Text(
                       'Votre boutique tech, au bout des doigts',
                       textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
-                          ?.copyWith(color: scheme.onSurfaceVariant),
+                      style: TextStyle(color: blackColor40),
                     ),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: defaultPadding * 2),
                     TextFormField(
                       controller: _emailCtrl,
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
-                        labelText: 'Email',
+                        hintText: 'Email',
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
                       validator: (v) {
@@ -108,12 +105,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: defaultPadding),
                     TextFormField(
                       controller: _passwordCtrl,
                       obscureText: _obscure,
                       decoration: InputDecoration(
-                        labelText: 'Mot de passe',
+                        hintText: 'Mot de passe',
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
                           onPressed: () =>
@@ -131,27 +128,33 @@ class _LoginScreenState extends State<LoginScreen> {
                       },
                     ),
                     if (_error != null) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        _error!,
-                        style: TextStyle(color: scheme.error),
-                      ),
+                      const SizedBox(height: defaultPadding),
+                      Text(_error!,
+                          style: const TextStyle(color: errorColor)),
                     ],
-                    const SizedBox(height: 20),
-                    FilledButton(
+                    const SizedBox(height: defaultPadding * 1.5),
+                    ElevatedButton(
                       onPressed: _loading ? null : _submit,
                       child: _loading
                           ? const SizedBox(
                               width: 22,
                               height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white),
                             )
                           : const Text('Se connecter'),
                     ),
-                    const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: () => context.go('/register'),
-                      child: const Text('Pas encore de compte ? Créer un compte'),
+                    const SizedBox(height: defaultPadding),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text('Pas encore de compte ?',
+                            style: TextStyle(color: blackColor40)),
+                        TextButton(
+                          onPressed: () => context.go('/register'),
+                          child: const Text('Créer un compte'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
