@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../catalog/catalog_service.dart';
 import '../catalog/category_constants.dart';
+import '../catalog/demo_products.dart';
 import '../catalog/models/category.dart';
 import '../catalog/models/product.dart';
 import '../orders/order_model.dart';
@@ -40,6 +41,36 @@ class AdminScreen extends StatelessWidget {
 
 class _ProductsTab extends StatelessWidget {
   const _ProductsTab();
+
+  Future<void> _seedDemoProducts(
+    BuildContext context,
+    List<ProductCategory> categories,
+  ) async {
+    final service = CatalogService();
+    final byName = <String, String>{
+      for (final c in categories) c.name.toLowerCase(): c.id,
+    };
+    var added = 0;
+    for (final demo in demoProducts) {
+      final categoryId = byName[demo.category.toLowerCase()];
+      if (categoryId == null) continue;
+      await service.addProduct(Product(
+        id: '',
+        name: demo.name,
+        description: demo.description,
+        price: demo.price,
+        categoryId: categoryId,
+        imageUrl: demo.imageUrl,
+        stock: demo.stock,
+      ));
+      added++;
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$added produits de démo ajoutés')),
+      );
+    }
+  }
 
   Future<void> _openForm(
     BuildContext context,
@@ -121,11 +152,26 @@ class _ProductsTab extends StatelessWidget {
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(32),
-                        child: Text(
-                          categories.isEmpty
-                              ? 'Créez d\'abord une catégorie dans l\'onglet Catégories.'
-                              : 'Aucun produit. Ajoutez-en avec le bouton +.',
-                          textAlign: TextAlign.center,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              categories.isEmpty
+                                  ? 'Créez d\'abord les catégories dans l\'onglet Catégories.'
+                                  : 'Aucun produit. Ajoutez-en avec le bouton +.',
+                              textAlign: TextAlign.center,
+                            ),
+                            if (categories.isNotEmpty) ...[
+                              const SizedBox(height: 16),
+                              ElevatedButton.icon(
+                                onPressed: () =>
+                                    _seedDemoProducts(context, categories),
+                                icon: const Icon(Icons.auto_awesome),
+                                label: const Text(
+                                    'Ajouter les produits de démo'),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     )
