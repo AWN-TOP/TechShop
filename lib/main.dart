@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'features/auth/auth_provider.dart';
 import 'features/cart/cart_provider.dart';
+import 'features/wishlist/wishlist_provider.dart';
+import 'core/settings_provider.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -25,8 +27,10 @@ Future<void> main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => CartProvider()),
+        ChangeNotifierProvider(create: (_) => WishlistProvider()),
+        ChangeNotifierProvider(create: (_) => SettingsProvider()),
       ],
-      child: const TechShopApp(),
+      child: const AWNApp(),
     ),
   );
 }

@@ -9,6 +9,12 @@ class Order {
   final List<CartItem> items;
   final double total;
   final String status;
+  final String address;
+  final String phone;
+  final String city;
+  final String paymentMethod;
+  final String promoCode;
+  final double discount;
   final DateTime? createdAt;
 
   const Order({
@@ -18,6 +24,12 @@ class Order {
     required this.items,
     required this.total,
     required this.status,
+    this.address = '',
+    this.phone = '',
+    this.city = '',
+    this.paymentMethod = '',
+    this.promoCode = '',
+    this.discount = 0,
     required this.createdAt,
   });
 
@@ -33,6 +45,12 @@ class Order {
           .toList(),
       total: (data['total'] as num?)?.toDouble() ?? 0,
       status: (data['status'] ?? 'en attente') as String,
+      address: (data['address'] ?? '') as String,
+      phone: (data['phone'] ?? '') as String,
+      city: (data['city'] ?? '') as String,
+      paymentMethod: (data['paymentMethod'] ?? '') as String,
+      promoCode: (data['promoCode'] ?? '') as String,
+      discount: (data['discount'] as num?)?.toDouble() ?? 0,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
     );
   }

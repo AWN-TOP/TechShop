@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_palette.dart';
 import '../../core/constants.dart';
 
 class EmptyState extends StatelessWidget {
@@ -15,23 +16,26 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(defaultPadding * 2),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: blackColor20),
+            Icon(icon, size: 56, color: palette.faint),
             const SizedBox(height: defaultPadding),
             Text(title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w600, color: blackColor)),
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: palette.text)),
             const SizedBox(height: defaultPadding / 2),
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: blackColor40),
+              style: TextStyle(color: palette.muted),
             ),
           ],
         ),

@@ -52,7 +52,11 @@ class CartProvider extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
+  static const String promoAwn10 = 'AWN10';
+  static const double promoAwn10Rate = 0.10;
+
   List<CartItem> _items = [];
+  String? _promoCode;
   String? _uid;
   StreamSubscription<User?>? _authSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _cartSub;
@@ -81,6 +85,26 @@ class CartProvider extends ChangeNotifier {
   int get itemCount => _items.fold(0, (acc, item) => acc + item.quantity);
   double get total => _items.fold(0, (acc, item) => acc + item.subtotal);
   bool get isEmpty => _items.isEmpty;
+  String? get promoCode => _promoCode;
+  bool get hasPromo => _promoCode == promoAwn10;
+  double get discount => hasPromo ? total * promoAwn10Rate : 0;
+  double get grandTotal => total - discount;
+
+  bool applyPromo(String code) {
+    final normalized = code.trim().toUpperCase();
+    if (normalized == promoAwn10) {
+      _promoCode = normalized;
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  void clearPromo() {
+    if (_promoCode == null) return;
+    _promoCode = null;
+    notifyListeners();
+  }
 
   Future<void> _save(List<CartItem> items) async {
     final uid = _uid;
@@ -120,7 +144,11 @@ class CartProvider extends ChangeNotifier {
     await _save(_items.where((i) => i.productId != productId).toList());
   }
 
-  Future<void> clear() async => _save([]);
+  Future<void> clear() async {
+    _promoCode = null;
+    notifyListeners();
+    await _save([]);
+  }
 
   @override
   void dispose() {

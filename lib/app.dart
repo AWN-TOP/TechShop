@@ -2,23 +2,53 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'core/settings_provider.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_provider.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/register_screen.dart';
 import 'features/catalog/models/product.dart';
 import 'features/catalog/product_detail_screen.dart';
+import 'features/checkout/checkout_screen.dart';
+import 'features/wishlist/wishlist_screen.dart';
+import 'features/contact/contact_screen.dart';
+import 'features/configurator/configurator_screen.dart';
+import 'features/services/services_screen.dart';
 import 'shared/home_shell.dart';
 
-class TechShopApp extends StatefulWidget {
-  const TechShopApp({super.key});
+class AWNApp extends StatefulWidget {
+  const AWNApp({super.key});
 
   @override
-  State<TechShopApp> createState() => _TechShopAppState();
+  State<AWNApp> createState() => _AWNAppState();
 }
 
-class _TechShopAppState extends State<TechShopApp> {
+class _AWNAppState extends State<AWNApp> {
   GoRouter? _router;
+
+
+  Page<void> _fadePage(GoRouterState state, Widget child) {
+    return CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: const Duration(milliseconds: 300),
+      reverseTransitionDuration: const Duration(milliseconds: 240),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final curved =
+            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.05),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
 
   GoRouter _buildRouter(AuthProvider auth) {
     return GoRouter(
@@ -45,14 +75,17 @@ class _TechShopAppState extends State<TechShopApp> {
         ),
         GoRoute(
           path: '/product/:id',
-          builder: (context, state) {
+          pageBuilder: (context, state) {
             final product = state.extra as Product?;
             if (product == null) {
-              return const Scaffold(
-                body: Center(child: Text('Produit introuvable')),
+              return _fadePage(
+                state,
+                const Scaffold(
+                  body: Center(child: Text('Produit introuvable')),
+                ),
               );
             }
-            return ProductDetailScreen(product: product);
+            return _fadePage(state, ProductDetailScreen(product: product));
           },
         ),
         GoRoute(
@@ -64,8 +97,33 @@ class _TechShopAppState extends State<TechShopApp> {
           builder: (_, _) => const HomeShell(index: 2),
         ),
         GoRoute(
+          path: '/checkout',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const CheckoutScreen()),
+        ),
+        GoRoute(
+          path: '/wishlist',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const WishlistScreen()),
+        ),
+        GoRoute(
           path: '/profile',
           builder: (_, _) => const HomeShell(index: 3),
+        ),
+        GoRoute(
+          path: '/services',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const ServicesScreen()),
+        ),
+        GoRoute(
+          path: '/configurator',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const ConfiguratorScreen()),
+        ),
+        GoRoute(
+          path: '/contact',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const ContactScreen()),
         ),
         GoRoute(
           path: '/admin',
@@ -78,11 +136,19 @@ class _TechShopAppState extends State<TechShopApp> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final settings = context.watch<SettingsProvider>();
     _router ??= _buildRouter(auth);
     return MaterialApp.router(
-      title: 'TechShop',
+      title: 'AWN',
       debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(),
+      theme: buildAppTheme(Brightness.light),
+      darkTheme: buildAppTheme(Brightness.dark),
+      themeMode: settings.themeMode,
+      themeAnimationDuration: const Duration(milliseconds: 350),
+      themeAnimationCurve: Curves.easeInOut,
+      locale: settings.locale,
+      supportedLocales: const [Locale('fr'), Locale('en'), Locale('ar')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: _router,
     );
   }
@@ -95,7 +161,7 @@ class SetupRequiredApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(),
+      theme: buildAppTheme(Brightness.light),
       home: Scaffold(
         body: Center(
           child: ConstrainedBox(

@@ -11,6 +11,12 @@ class OrdersService {
     required String userName,
     required List<CartItem> items,
     required double total,
+    String address = '',
+    String phone = '',
+    String city = '',
+    String paymentMethod = 'CMI à la livraison',
+    String promoCode = '',
+    double discount = 0,
   }) async {
     await _db.collection('orders').add({
       'userId': userId,
@@ -18,6 +24,12 @@ class OrdersService {
       'items': items.map((e) => e.toMap()).toList(),
       'total': total,
       'status': 'en attente',
+      'address': address,
+      'phone': phone,
+      'city': city,
+      'paymentMethod': paymentMethod,
+      'promoCode': promoCode,
+      'discount': discount,
       'createdAt': FieldValue.serverTimestamp(),
     });
   }

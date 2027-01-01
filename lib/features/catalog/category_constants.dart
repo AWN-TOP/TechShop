@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Catégories du catalogue TechShop, avec l'icône associée.
+/// Catégories du catalogue AWN, avec l'icône associée.
 class TechCategory {
   final String name;
   final IconData icon;

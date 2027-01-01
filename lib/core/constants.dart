@@ -20,6 +20,8 @@ const Color priceColor = Color(0xFF31B0D8);
 const double defaultPadding = 16.0;
 const double defaultBorderRadius = 12.0;
 const Duration defaultDuration = Duration(milliseconds: 300);
+const Duration fastDuration = Duration(milliseconds: 200);
+const Duration mediumDuration = Duration(milliseconds: 250);
 
 const grandisExtendedFont = 'Grandis Extended';
 const plusJakartaFont = 'Plus Jakarta';

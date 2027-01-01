@@ -1,4 +1,4 @@
-# TechShop — Application E-commerce Flutter
+# AWN — Application E-commerce Flutter
 
 Application mobile e-commerce développée avec **Flutter / Dart**, **Firebase Authentication** et **Cloud Firestore**.
 

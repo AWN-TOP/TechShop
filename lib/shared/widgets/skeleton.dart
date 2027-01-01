@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_palette.dart';
 import '../../core/constants.dart';
 
 /// Rectangle clignotant utilisé pendant le chargement des images.
@@ -32,6 +33,7 @@ class _SkeletonState extends State<Skeleton>
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
@@ -40,7 +42,8 @@ class _SkeletonState extends State<Skeleton>
           height: widget.height,
           width: widget.width,
           decoration: BoxDecoration(
-            color: Color.lerp(blackColor5, blackColor10, t),
+            color: Color.lerp(
+                palette.skeletonBase, palette.skeletonHighlight, t),
             borderRadius:
                 BorderRadius.circular(defaultBorderRadius / 2),
           ),

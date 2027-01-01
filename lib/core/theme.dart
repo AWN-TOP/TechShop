@@ -1,17 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_palette.dart';
 import 'constants.dart';
 
-ThemeData buildAppTheme() {
+ThemeData buildAppTheme(Brightness brightness) {
+  final palette =
+      brightness == Brightness.dark ? AppPalette.dark : AppPalette.light;
   final base = ThemeData(
-    brightness: Brightness.light,
+    brightness: brightness,
     fontFamily: plusJakartaFont,
     primaryColor: primaryColor,
     colorScheme: ColorScheme.fromSeed(
       seedColor: primaryColor,
+      brightness: brightness,
       primary: primaryColor,
     ),
-    scaffoldBackgroundColor: Colors.white,
+    scaffoldBackgroundColor: palette.surface,
   );
 
   OutlineInputBorder inputBorder({Color color = Colors.transparent}) =>
@@ -22,33 +26,37 @@ ThemeData buildAppTheme() {
       );
 
   return base.copyWith(
-    textTheme: base.textTheme.copyWith(
-      bodyMedium: base.textTheme.bodyMedium?.copyWith(color: blackColor40),
-    ),
-    iconTheme: const IconThemeData(color: blackColor),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.white,
+    extensions: [palette],
+    textTheme: base.textTheme
+        .apply(bodyColor: palette.text, displayColor: palette.text)
+        .copyWith(
+          bodyMedium: base.textTheme.bodyMedium
+              ?.copyWith(color: palette.muted),
+        ),
+    iconTheme: IconThemeData(color: palette.text),
+    appBarTheme: AppBarTheme(
+      backgroundColor: palette.surface,
       elevation: 0,
       centerTitle: false,
-      iconTheme: IconThemeData(color: blackColor),
+      iconTheme: IconThemeData(color: palette.text),
       titleTextStyle: TextStyle(
         fontFamily: plusJakartaFont,
         fontSize: 16,
         fontWeight: FontWeight.w600,
-        color: blackColor,
+        color: palette.text,
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
-      fillColor: lightGreyColor,
+      fillColor: palette.fieldBg,
       filled: true,
-      hintStyle: const TextStyle(color: greyColor),
+      hintStyle: TextStyle(color: palette.faint),
       contentPadding: const EdgeInsets.symmetric(
           horizontal: defaultPadding, vertical: defaultPadding / 1.2),
       border: inputBorder(),
       enabledBorder: inputBorder(),
       focusedBorder: inputBorder(color: primaryColor),
       errorBorder: inputBorder(color: errorColor),
-      prefixIconColor: blackColor40,
+      prefixIconColor: palette.faint,
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -76,9 +84,10 @@ ThemeData buildAppTheme() {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
+        foregroundColor: palette.text,
         padding: const EdgeInsets.all(defaultPadding),
         minimumSize: const Size(double.infinity, 48),
-        side: const BorderSide(width: 1.2, color: blackColor10),
+        side: BorderSide(width: 1.2, color: palette.border),
         shape: const RoundedRectangleBorder(
           borderRadius:
               BorderRadius.all(Radius.circular(defaultBorderRadius)),
@@ -91,29 +100,44 @@ ThemeData buildAppTheme() {
     cardTheme: CardThemeData(
       elevation: 0,
       margin: EdgeInsets.zero,
-      color: Colors.white,
+      color: palette.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(defaultBorderRadius),
-        side: const BorderSide(color: blackColor10),
+        side: BorderSide(color: palette.border),
       ),
     ),
     chipTheme: base.chipTheme.copyWith(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
     ),
-    dividerColor: blackColor10,
+    dividerColor: palette.border,
+    dialogTheme: DialogThemeData(
+      backgroundColor: palette.card,
+      titleTextStyle: TextStyle(
+        fontFamily: plusJakartaFont,
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: palette.text,
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: palette.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+    ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(defaultBorderRadius),
       ),
     ),
-    bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-      backgroundColor: Colors.white,
+    bottomNavigationBarTheme: BottomNavigationBarThemeData(
+      backgroundColor: palette.card,
       type: BottomNavigationBarType.fixed,
       selectedItemColor: primaryColor,
-      unselectedItemColor: blackColor40,
-      selectedLabelStyle: TextStyle(fontSize: 12),
-      unselectedLabelStyle: TextStyle(fontSize: 12),
+      unselectedItemColor: palette.faint,
+      selectedLabelStyle: const TextStyle(fontSize: 12),
+      unselectedLabelStyle: const TextStyle(fontSize: 12),
       elevation: 0,
     ),
   );

@@ -1,4 +1,4 @@
-/// Produits de démonstration pour remplir le catalogue TechShop.
+/// Produits de démonstration pour remplir le catalogue AWN.
 /// Images Unsplash (libres d'utilisation). Prix en MAD.
 class DemoProduct {
   final String category;
@@ -7,6 +7,8 @@ class DemoProduct {
   final double price;
   final String imageUrl;
   final int stock;
+  final double? oldPrice;
+  final String? badge;
 
   const DemoProduct({
     required this.category,
@@ -15,6 +17,8 @@ class DemoProduct {
     required this.price,
     required this.imageUrl,
     required this.stock,
+    this.oldPrice,
+    this.badge,
   });
 }
 
@@ -28,6 +32,8 @@ const List<DemoProduct> demoProducts = [
     price: 12999,
     imageUrl: 'https://images.unsplash.com/photo-1593640408182-31c70c8268f5?w=600',
     stock: 5,
+    oldPrice: 14999,
+    badge: 'promo',
   ),
   DemoProduct(
     category: 'Setup gamer',
@@ -47,6 +53,8 @@ const List<DemoProduct> demoProducts = [
     price: 15499,
     imageUrl: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=600',
     stock: 8,
+    oldPrice: 17999,
+    badge: 'promo',
   ),
   DemoProduct(
     category: 'PC gamers',
@@ -66,6 +74,8 @@ const List<DemoProduct> demoProducts = [
     price: 13499,
     imageUrl: 'https://images.unsplash.com/photo-1603302576837-37561b2e2302?w=600',
     stock: 10,
+    oldPrice: 14999,
+    badge: 'flash',
   ),
   DemoProduct(
     category: 'PC portables',
@@ -75,6 +85,8 @@ const List<DemoProduct> demoProducts = [
     price: 8999,
     imageUrl: 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=600',
     stock: 12,
+    oldPrice: 9999,
+    badge: 'promo',
   ),
   // PC pro
   DemoProduct(
@@ -104,6 +116,8 @@ const List<DemoProduct> demoProducts = [
     price: 8999,
     imageUrl: 'https://images.unsplash.com/photo-1591488320449-011701bb6704?w=600',
     stock: 7,
+    oldPrice: 9999,
+    badge: 'flash',
   ),
   DemoProduct(
     category: 'Composants',
@@ -123,6 +137,8 @@ const List<DemoProduct> demoProducts = [
     price: 3299,
     imageUrl: 'https://images.unsplash.com/photo-1547082299-de196ea013d6?w=600',
     stock: 9,
+    oldPrice: 3899,
+    badge: 'promo',
   ),
   DemoProduct(
     category: 'Moniteurs',
@@ -132,6 +148,8 @@ const List<DemoProduct> demoProducts = [
     price: 5499,
     imageUrl: 'https://images.unsplash.com/photo-1585792180666-f7347c490ee2?w=600',
     stock: 5,
+    oldPrice: 6299,
+    badge: 'promo',
   ),
   // Périphériques
   DemoProduct(
@@ -142,6 +160,8 @@ const List<DemoProduct> demoProducts = [
     price: 899,
     imageUrl: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=600',
     stock: 25,
+    oldPrice: 1099,
+    badge: 'promo',
   ),
   DemoProduct(
     category: 'Périphériques',
@@ -161,6 +181,8 @@ const List<DemoProduct> demoProducts = [
     price: 2499,
     imageUrl: 'https://images.unsplash.com/photo-1598550476439-6847785fcea6?w=600',
     stock: 11,
+    oldPrice: 2999,
+    badge: 'flash',
   ),
   DemoProduct(
     category: 'Chaise&Bureau',
@@ -180,6 +202,8 @@ const List<DemoProduct> demoProducts = [
     price: 1299,
     imageUrl: 'https://images.unsplash.com/photo-1618384887929-16ec33fab9ef?w=600',
     stock: 18,
+    oldPrice: 1599,
+    badge: 'promo',
   ),
   DemoProduct(
     category: 'Bundles',
@@ -189,5 +213,7 @@ const List<DemoProduct> demoProducts = [
     price: 1799,
     imageUrl: 'https://images.unsplash.com/photo-1615663245857-ac93bb7c39e7?w=600',
     stock: 8,
+    oldPrice: 2199,
+    badge: 'flash',
   ),
 ];
