@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -21,6 +22,7 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _error;
 
   Future<void> _submit() async {
+    TextInput.finishAutofillContext();
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _loading = true;
@@ -67,8 +69,9 @@ class _LoginScreenState extends State<LoginScreen> {
             padding: const EdgeInsets.all(defaultPadding),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
+              child: AutofillGroup(
+                child: Form(
+                  key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -92,6 +95,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: defaultPadding * 2),
                     TextFormField(
                       controller: _emailCtrl,
+                      autofocus: true,
+                      autofillHints: const [AutofillHints.email],
+                      textInputAction: TextInputAction.next,
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
                         hintText: 'Email',
@@ -108,6 +114,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: defaultPadding),
                     TextFormField(
                       controller: _passwordCtrl,
+                      autofillHints: const [AutofillHints.password],
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => _submit(),
                       obscureText: _obscure,
                       decoration: InputDecoration(
                         hintText: 'Mot de passe',
@@ -157,6 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                     ),
                   ],
+                  ),
                 ),
               ),
             ),

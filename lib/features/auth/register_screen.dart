@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -22,6 +23,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _error;
 
   Future<void> _submit() async {
+    TextInput.finishAutofillContext();
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _loading = true;
@@ -76,8 +78,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             padding: const EdgeInsets.all(defaultPadding),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
+              child: AutofillGroup(
+                child: Form(
+                  key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -96,6 +99,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: defaultPadding * 1.5),
                     TextFormField(
                       controller: _nameCtrl,
+                      autofocus: true,
+                      autofillHints: const [AutofillHints.name],
+                      textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
                         hintText: 'Nom complet',
                         prefixIcon: Icon(Icons.person_outline),
@@ -107,6 +113,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: defaultPadding),
                     TextFormField(
                       controller: _emailCtrl,
+                      autofillHints: const [AutofillHints.email],
+                      textInputAction: TextInputAction.next,
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
                         hintText: 'Email',
@@ -123,6 +131,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: defaultPadding),
                     TextFormField(
                       controller: _passwordCtrl,
+                      autofillHints: const [AutofillHints.newPassword],
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => _submit(),
                       obscureText: _obscure,
                       decoration: InputDecoration(
                         hintText: 'Mot de passe',
@@ -172,6 +183,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ],
                     ),
                   ],
+                  ),
                 ),
               ),
             ),
