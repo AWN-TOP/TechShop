@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_palette.dart';
 import '../../core/app_strings.dart';
 import '../../core/constants.dart';
+import '../../core/settings_provider.dart';
 import '../../shared/widgets/settings_sheet.dart';
 import '../auth/auth_provider.dart';
 
@@ -50,6 +51,7 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final settings = context.watch<SettingsProvider>();
     final palette = context.palette;
     final name = auth.displayName;
     final initial = name.isEmpty ? '?' : name[0].toUpperCase();
@@ -114,38 +116,183 @@ class ProfileScreen extends StatelessWidget {
                   context, auth.isAdmin ? 'role_admin' : 'role_client')),
             ),
           ),
-          const SizedBox(height: defaultPadding * 2),
+          const SizedBox(height: defaultPadding * 1.5),
+          _SectionTitle(tr(context, 'profile_account')),
           Card(
             child: Column(
               children: [
-                ListTile(
-                  leading: const Icon(Icons.edit_outlined),
-                  title: Text(tr(context, 'edit_name')),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _editName(context),
+                _ProfileTile(
+                  icon: Icons.receipt_long_outlined,
+                  label: tr(context, 'my_orders'),
+                  onTap: () => context.push('/orders'),
                 ),
                 Divider(height: 1, color: palette.border),
-                ListTile(
-                  leading: Icon(Icons.settings_outlined, color: palette.text),
-                  title: Text(tr(context, 'settings')),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => showSettingsSheet(context),
+                _ProfileTile(
+                  icon: Icons.favorite_border_rounded,
+                  label: tr(context, 'favorites'),
+                  onTap: () => context.push('/wishlist'),
                 ),
                 Divider(height: 1, color: palette.border),
-                ListTile(
-                  leading: const Icon(Icons.logout, color: errorColor),
-                  title: Text(tr(context, 'logout'),
-                      style: const TextStyle(color: errorColor)),
-                  onTap: () async {
-                    await auth.signOut();
-                    if (context.mounted) context.go('/login');
-                  },
+                _ProfileTile(
+                  icon: Icons.credit_card_outlined,
+                  label: tr(context, 'payment_methods'),
+                  onTap: () => context.push('/profile/payment'),
+                ),
+                Divider(height: 1, color: palette.border),
+                _ProfileTile(
+                  icon: Icons.account_balance_wallet_outlined,
+                  label: tr(context, 'wallet'),
+                  onTap: () => context.push('/profile/wallet'),
+                ),
+                Divider(height: 1, color: palette.border),
+                _ProfileTile(
+                  icon: Icons.location_on_outlined,
+                  label: tr(context, 'addresses'),
+                  onTap: () => context.push('/profile/addresses'),
+                ),
+                Divider(height: 1, color: palette.border),
+                _ProfileTile(
+                  icon: Icons.assignment_return_outlined,
+                  label: tr(context, 'returns'),
+                  onTap: () => context.push('/profile/returns'),
                 ),
               ],
             ),
           ),
+          const SizedBox(height: defaultPadding * 1.5),
+          _SectionTitle(tr(context, 'profile_preferences')),
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: Icon(Icons.notifications_active_outlined,
+                      color: palette.text),
+                  title: Text(
+                    tr(context, 'notifications'),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w500, fontSize: 14),
+                  ),
+                  subtitle: Text(
+                    tr(context, 'notifications_desc'),
+                    style: TextStyle(fontSize: 11.5, color: palette.muted),
+                  ),
+                  value: settings.notificationsEnabled,
+                  onChanged: settings.setNotificationsEnabled,
+                ),
+                Divider(height: 1, color: palette.border),
+                _ProfileTile(
+                  icon: Icons.tune_rounded,
+                  label: tr(context, 'preferences'),
+                  onTap: () => context.push('/profile/preferences'),
+                ),
+                Divider(height: 1, color: palette.border),
+                _ProfileTile(
+                  icon: Icons.translate_rounded,
+                  label: tr(context, 'language'),
+                  onTap: () => context.push('/profile/language'),
+                ),
+                Divider(height: 1, color: palette.border),
+                _ProfileTile(
+                  icon: Icons.my_location_rounded,
+                  label: tr(context, 'location'),
+                  onTap: () => context.push('/profile/location'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: defaultPadding * 1.5),
+          _SectionTitle(tr(context, 'profile_help')),
+          Card(
+            child: Column(
+              children: [
+                _ProfileTile(
+                  icon: Icons.help_outline_rounded,
+                  label: tr(context, 'get_help'),
+                  onTap: () => context.push('/profile/help'),
+                ),
+                Divider(height: 1, color: palette.border),
+                _ProfileTile(
+                  icon: Icons.quiz_outlined,
+                  label: tr(context, 'faq'),
+                  onTap: () => context.push('/profile/faq'),
+                ),
+                Divider(height: 1, color: palette.border),
+                _ProfileTile(
+                  icon: Icons.slideshow_outlined,
+                  label: tr(context, 'onb_title'),
+                  onTap: () => context.push('/onboarding'),
+                ),
+                Divider(height: 1, color: palette.border),
+                _ProfileTile(
+                  icon: Icons.edit_outlined,
+                  label: tr(context, 'edit_name'),
+                  onTap: () => _editName(context),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: defaultPadding * 1.5),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.logout, color: errorColor),
+              title: Text(tr(context, 'logout'),
+                  style: const TextStyle(
+                      color: errorColor, fontWeight: FontWeight.w600)),
+              onTap: () async {
+                await auth.signOut();
+                if (context.mounted) context.go('/login');
+              },
+            ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  final String label;
+  const _SectionTitle(this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(
+          left: 4, bottom: defaultPadding / 2),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+          color: context.palette.muted,
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _ProfileTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return ListTile(
+      leading: Icon(icon, color: palette.text, size: 22),
+      title: Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+      ),
+      trailing: Icon(Icons.chevron_right, color: palette.faint),
+      onTap: onTap,
     );
   }
 }

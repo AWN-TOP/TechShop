@@ -10,6 +10,11 @@ import 'features/auth/register_screen.dart';
 import 'features/catalog/models/product.dart';
 import 'features/catalog/product_detail_screen.dart';
 import 'features/checkout/checkout_screen.dart';
+import 'features/onboarding/onboarding_screen.dart';
+import 'features/profile/addresses_screen.dart';
+import 'features/profile/profile_screens.dart';
+import 'features/profile/returns_screen.dart';
+import 'features/profile/wallet_screen.dart';
 import 'features/wishlist/wishlist_screen.dart';
 import 'features/contact/contact_screen.dart';
 import 'features/configurator/configurator_screen.dart';
@@ -17,7 +22,8 @@ import 'features/services/services_screen.dart';
 import 'shared/home_shell.dart';
 
 class AWNApp extends StatefulWidget {
-  const AWNApp({super.key});
+  final bool showOnboarding;
+  const AWNApp({super.key, this.showOnboarding = false});
 
   @override
   State<AWNApp> createState() => _AWNAppState();
@@ -52,12 +58,14 @@ class _AWNAppState extends State<AWNApp> {
 
   GoRouter _buildRouter(AuthProvider auth) {
     return GoRouter(
-      initialLocation: '/',
+      initialLocation: widget.showOnboarding ? '/onboarding' : '/',
       refreshListenable: auth,
       redirect: (context, state) {
         final location = state.matchedLocation;
         final loggedIn = auth.isAuthenticated;
         final isAuthRoute = location == '/login' || location == '/register';
+        final isOnboarding = location == '/onboarding';
+        if (isOnboarding) return null;
         if (!loggedIn) return isAuthRoute ? null : '/login';
         if (isAuthRoute || location == '/') return '/catalog';
         return null;
@@ -66,6 +74,11 @@ class _AWNAppState extends State<AWNApp> {
         GoRoute(
           path: '/',
           redirect: (_, _) => auth.isAuthenticated ? '/catalog' : '/login',
+        ),
+        GoRoute(
+          path: '/onboarding',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const OnboardingScreen()),
         ),
         GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
         GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
@@ -124,6 +137,51 @@ class _AWNAppState extends State<AWNApp> {
           path: '/contact',
           pageBuilder: (context, state) =>
               _fadePage(state, const ContactScreen()),
+        ),
+        GoRoute(
+          path: '/profile/payment',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const PaymentMethodsScreen()),
+        ),
+        GoRoute(
+          path: '/profile/wallet',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const WalletScreen()),
+        ),
+        GoRoute(
+          path: '/profile/addresses',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const AddressesScreen()),
+        ),
+        GoRoute(
+          path: '/profile/returns',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const ReturnsScreen()),
+        ),
+        GoRoute(
+          path: '/profile/preferences',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const PreferencesScreen()),
+        ),
+        GoRoute(
+          path: '/profile/language',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const LanguageScreen()),
+        ),
+        GoRoute(
+          path: '/profile/location',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const LocationScreen()),
+        ),
+        GoRoute(
+          path: '/profile/help',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const HelpScreen()),
+        ),
+        GoRoute(
+          path: '/profile/faq',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const FaqScreen()),
         ),
         GoRoute(
           path: '/admin',

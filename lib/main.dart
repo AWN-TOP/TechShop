@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'features/auth/auth_provider.dart';
@@ -22,6 +23,11 @@ Future<void> main() async {
     runApp(const SetupRequiredApp());
     return;
   }
+  var onboardingDone = false;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    onboardingDone = prefs.getBool('onboarding_done') ?? false;
+  } catch (_) {}
   runApp(
     MultiProvider(
       providers: [
@@ -30,7 +36,7 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => WishlistProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
       ],
-      child: const AWNApp(),
+      child: AWNApp(showOnboarding: !onboardingDone),
     ),
   );
 }

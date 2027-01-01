@@ -6,6 +6,7 @@ import '../../core/app_palette.dart';
 import '../../core/app_strings.dart';
 import '../../core/constants.dart';
 import '../auth/auth_provider.dart';
+import '../profile/address_store.dart';
 import '../cart/cart_provider.dart';
 import '../orders/orders_service.dart';
 
@@ -29,6 +30,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.initState();
     _nameCtrl =
         TextEditingController(text: context.read<AuthProvider>().displayName);
+    AddressStore.load().then((list) {
+      if (!mounted || list.isEmpty) return;
+      final a = list.first;
+      if (_phoneCtrl.text.isEmpty && a.phone.isNotEmpty) {
+        _phoneCtrl.text = a.phone;
+      }
+      if (_addressCtrl.text.isEmpty && a.line.isNotEmpty) {
+        _addressCtrl.text = a.line;
+      }
+      if (_cityCtrl.text.isEmpty && a.city.isNotEmpty) {
+        _cityCtrl.text = a.city;
+      }
+      if (_nameCtrl.text.isEmpty && a.name.isNotEmpty) {
+        _nameCtrl.text = a.name;
+      }
+    });
   }
 
   @override

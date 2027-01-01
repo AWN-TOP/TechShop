@@ -6,7 +6,7 @@ import '../../core/app_palette.dart';
 import '../../core/app_strings.dart';
 import '../../core/constants.dart';
 import '../../shared/widgets/empty_state.dart';
-import '../../shared/widgets/product_card.dart';
+import '../../shared/widgets/product_row_card.dart';
 import '../cart/cart_provider.dart';
 import '../catalog/catalog_service.dart';
 import '../catalog/models/category.dart';
@@ -53,24 +53,21 @@ class WishlistScreen extends StatelessWidget {
                   subtitle: tr(context, 'wishlist_empty_sub'),
                 );
               }
-              return GridView.builder(
+              return ListView.separated(
                 padding: const EdgeInsets.all(defaultPadding),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: defaultPadding,
-                  crossAxisSpacing: defaultPadding,
-                  childAspectRatio: 0.66,
-                ),
                 itemCount: products.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: defaultPadding),
                 itemBuilder: (context, i) {
                   final product = products[i];
-                  return ProductCard(
+                  return ProductRowCard(
                     image: product.imageUrl,
                     heroTag: 'product-${product.id}',
                     categoryName: categoryNames[product.categoryId] ??
                         tr(context, 'nav_shop'),
                     title: product.name,
                     price: product.price,
+                    stock: product.stock,
                     oldPrice: product.oldPrice,
                     badge: product.badge,
                     isFavorite: true,
@@ -79,9 +76,7 @@ class WishlistScreen extends StatelessWidget {
                     onAddToCart: product.stock <= 0
                         ? null
                         : () {
-                            context
-                                .read<CartProvider>()
-                                .addProduct(product);
+                            context.read<CartProvider>().addProduct(product);
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(tr(context, 'added_to_cart')

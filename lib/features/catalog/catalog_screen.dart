@@ -11,7 +11,7 @@ import '../../core/constants.dart';
 import '../../shared/widgets/app_menu_sheet.dart';
 import '../../shared/widgets/awn_logo.dart';
 import '../../shared/widgets/empty_state.dart';
-import '../../shared/widgets/product_card.dart';
+import '../../shared/widgets/product_row_card.dart';
 import '../../shared/widgets/top_controls.dart';
 import '../../shared/widgets/press_scale.dart';
 import '../../shared/widgets/hero_carousel.dart';
@@ -37,9 +37,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
   late final Stream<List<ProductCategory>> _categoriesStream;
   String _query = '';
   String _searchText = '';
-  String? _categoryId;
-  String? _categoryName;
-  String? _promoFilter;
+  final Set<String> _categoryNames = {};
+  final Set<String> _promoFilters = {};
 
   @override
   void initState() {
@@ -85,19 +84,55 @@ class _CatalogScreenState extends State<CatalogScreen> {
     );
   }
 
-  void _selectCategory(String? name, List<ProductCategory> categories) {
+  void _toggleCategory(String name, List<ProductCategory> categories) {
     setState(() {
-      _categoryName = name;
-      _categoryId = name == null ? null : _categoryIdForName(name, categories);
+      if (!_categoryNames.add(name)) _categoryNames.remove(name);
     });
+  }
+
+  void _setCategories(Set<String> names) {
+    setState(() {
+      _categoryNames
+        ..clear()
+        ..addAll(names);
+    });
+  }
+
+  void _togglePromo(String filter) {
+    setState(() {
+      if (!_promoFilters.add(filter)) _promoFilters.remove(filter);
+    });
+  }
+
+  String get _filterKey =>
+      '$_query|${(_categoryNames.toList()..sort()).join(',')}|${(_promoFilters.toList()..sort()).join(',')}';
+
+  bool _matchesCategory(Product p,
+      List<ProductCategory> categories, Map<String, String> categoryNames) {
+    if (_categoryNames.isEmpty) return true;
+    final name = categoryNames[p.categoryId] ?? '';
+    return _categoryNames.any((selected) {
+      final id = _categoryIdForName(selected, categories);
+      return id != null
+          ? p.categoryId == id
+          : name.toLowerCase() == selected.toLowerCase();
+    });
+  }
+
+  bool _matchesPromo(Product p) {
+    if (_promoFilters.isEmpty) return true;
+    final badge = _effectiveBadge(p);
+    if (_promoFilters.contains('flash') && badge == 'flash') return true;
+    if (_promoFilters.contains('promo') && badge != null) return true;
+    return false;
   }
 
   void _openMenu(List<ProductCategory> categories) {
     showAppMenuSheet(
       context,
       categories: categories,
-      selectedName: _categoryName,
-      onSelected: (name) => _selectCategory(name, categories),
+      selectedNames: _categoryNames,
+      onSelectionChanged: _setCategories,
     );
   }
 
@@ -130,15 +165,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
               final filtered = products.where((p) {
                 final matchesQuery = _query.isEmpty ||
                     p.name.toLowerCase().contains(_query.toLowerCase());
-                final matchesCategory = _categoryName == null ||
-                    (_categoryId != null
-                        ? p.categoryId == _categoryId
-                        : (categoryNames[p.categoryId] ?? '').toLowerCase() ==
-                            _categoryName!.toLowerCase());
-                final matchesPromo = _promoFilter == null ||
-                    (_promoFilter == 'flash'
-                        ? _effectiveBadge(p) == 'flash'
-                        : _effectiveBadge(p) != null);
+                final matchesCategory =
+                    _matchesCategory(p, categories, categoryNames);
+                final matchesPromo = _matchesPromo(p);
                 return matchesQuery && matchesCategory && matchesPromo;
               }).toList();
 
@@ -241,7 +270,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           const SizedBox(height: defaultPadding),
                           HeroCarousel(
                             onTapCategory: (name) =>
-                                _selectCategory(name, categories),
+                                _toggleCategory(name, categories),
                           ),
                           const SizedBox(height: defaultPadding),
                           SingleChildScrollView(
@@ -252,22 +281,16 @@ class _CatalogScreenState extends State<CatalogScreen> {
                                   icon: Icons.bolt,
                                   label: tr(context, 'vente_flash'),
                                   color: const Color(0xFFF59E0B),
-                                  active: _promoFilter == 'flash',
-                                  onTap: () => setState(() =>
-                                      _promoFilter = _promoFilter == 'flash'
-                                          ? null
-                                          : 'flash'),
+                                  active: _promoFilters.contains('flash'),
+                                  onTap: () => _togglePromo('flash'),
                                 ),
                                 const SizedBox(width: 8),
                                 _QuickChip(
                                   icon: Icons.local_offer_outlined,
                                   label: tr(context, 'promotion'),
                                   color: const Color(0xFFEF4444),
-                                  active: _promoFilter == 'promo',
-                                  onTap: () => setState(() =>
-                                      _promoFilter = _promoFilter == 'promo'
-                                          ? null
-                                          : 'promo'),
+                                  active: _promoFilters.contains('promo'),
+                                  onTap: () => _togglePromo('promo'),
                                 ),
                                 const SizedBox(width: 8),
                                 _QuickChip(
@@ -336,6 +359,59 @@ class _CatalogScreenState extends State<CatalogScreen> {
                               ),
                             ],
                           ),
+                          if (_categoryNames.isNotEmpty ||
+                              _promoFilters.isNotEmpty) ...[
+                            const SizedBox(height: defaultPadding),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                for (final name in _categoryNames)
+                                  _ActiveFilterChip(
+                                    icon: Icons.category_outlined,
+                                    label: name,
+                                    color: primaryColor,
+                                    onRemove: () => _toggleCategory(
+                                        name, categories),
+                                  ),
+                                for (final filter in _promoFilters)
+                                  _ActiveFilterChip(
+                                    icon: filter == 'flash'
+                                        ? Icons.bolt
+                                        : Icons.local_offer_outlined,
+                                    label: filter == 'flash'
+                                        ? tr(context, 'vente_flash')
+                                        : tr(context, 'promotion'),
+                                    color: filter == 'flash'
+                                        ? const Color(0xFFF59E0B)
+                                        : const Color(0xFFEF4444),
+                                    onRemove: () => _togglePromo(filter),
+                                  ),
+                                TextButton.icon(
+                                  onPressed: () {
+                                    _clearSearch();
+                                    setState(() {
+                                      _categoryNames.clear();
+                                      _promoFilters.clear();
+                                    });
+                                  },
+                                  icon: const Icon(Icons.restart_alt_rounded,
+                                      size: 16),
+                                  label: Text(tr(context, 'clear_all')),
+                                  style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8),
+                                    textStyle: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: defaultPadding),
                         ],
                       ),
                     ),
@@ -352,30 +428,24 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             ? tr(context, 'no_products_sub')
                             : tr(context, 'no_results_sub'),
                       )
-                          .animate(
-                              key: ValueKey(
-                                  'empty-$_query|$_categoryId|$_promoFilter'))
+                          .animate(key: ValueKey('empty-$_filterKey'))
                           .fadeIn(duration: mediumDuration),
                     )
                   else
                     SliverPadding(
-                      key: ValueKey('grid-$_query|$_categoryId|$_promoFilter'),
+                      key: ValueKey('grid-$_filterKey'),
                       padding: const EdgeInsets.fromLTRB(defaultPadding, 0,
                           defaultPadding, defaultPadding * 1.5),
-                      sliver: SliverGrid(
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: defaultPadding,
-                          crossAxisSpacing: defaultPadding,
-                          childAspectRatio: 0.66,
-                        ),
+                      sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
                           (context, i) {
                             final product = filtered[i];
                             final delay =
                                 Duration(milliseconds: i.clamp(0, 8) * 35);
-                            return ProductCard(
+                            return Padding(
+                              padding: const EdgeInsets.only(
+                                  bottom: defaultPadding),
+                              child: ProductRowCard(
                                 image: product.imageUrl,
                                 heroTag: 'product-${product.id}',
                                 categoryName:
@@ -383,6 +453,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                                         tr(context, 'nav_shop'),
                                 title: product.name,
                                 price: product.price,
+                                stock: product.stock,
                                 oldPrice: _effectiveOldPrice(product),
                                 badge: _effectiveBadge(product),
                                 isFavorite: wishlist.contains(product.id),
@@ -404,7 +475,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                                       duration: mediumDuration,
                                       begin: 0.08,
                                       end: 0,
-                                      curve: Curves.easeOutCubic);
+                                      curve: Curves.easeOutCubic),
+                            );
                           },
                           childCount: filtered.length,
                         ),
@@ -445,6 +517,57 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   void _openDetails(Product product) {
     context.push('/product/${product.id}', extra: product);
+  }
+}
+
+class _ActiveFilterChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onRemove;
+  const _ActiveFilterChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      padding: const EdgeInsets.only(left: 10, right: 4),
+      height: 34,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        border: Border.all(color: color),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: palette.text,
+            ),
+          ),
+          const SizedBox(width: 2),
+          InkWell(
+            onTap: onRemove,
+            customBorder: const CircleBorder(),
+            child: Padding(
+              padding: const EdgeInsets.all(5),
+              child: Icon(Icons.close_rounded, size: 14, color: palette.text),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

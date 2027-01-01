@@ -63,10 +63,14 @@ class _ProductsTab extends StatelessWidget {
     final byName = <String, String>{
       for (final c in categories) c.name.toLowerCase(): c.id,
     };
+    final existing = await service.productsStream().first;
+    final existingNames =
+        existing.map((p) => p.name.toLowerCase().trim()).toSet();
     var added = 0;
     for (final demo in demoProducts) {
       final categoryId = byName[demo.category.toLowerCase()];
       if (categoryId == null) continue;
+      if (existingNames.contains(demo.name.toLowerCase().trim())) continue;
       await service.addProduct(Product(
         id: '',
         name: demo.name,
@@ -77,6 +81,8 @@ class _ProductsTab extends StatelessWidget {
         stock: demo.stock,
         oldPrice: demo.oldPrice,
         badge: demo.badge,
+        images: [demo.imageUrl],
+        specs: demo.specs,
       ));
       added++;
     }
@@ -190,8 +196,27 @@ class _ProductsTab extends StatelessWidget {
                         ),
                       ),
                     )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                  : Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: categories.isEmpty
+                                  ? null
+                                  : () => _seedDemoProducts(
+                                      context, categories),
+                              icon: const Icon(Icons.auto_awesome, size: 17),
+                              label: Text(tr(context, 'add_demo_products')),
+                              style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 42)),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
                       itemCount: products.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, i) {
@@ -262,6 +287,9 @@ class _ProductsTab extends StatelessWidget {
                           ),
                         );
                       },
+                    ),
+                        ),
+                      ],
                     ),
             );
           },
