@@ -2,9 +2,6 @@
 
 Application e-commerce développée avec **Flutter**, **Firebase Authentication** et **Cloud Firestore**.
 
-- Dépôt : https://github.com/AWN-TOP/TechShop
-- Application en ligne : https://techshop-c9812.web.app
-
 ## Fonctionnalités
 
 - **Authentification** : inscription, connexion, profil, rôles client / admin
