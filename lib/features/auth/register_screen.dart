@@ -121,9 +121,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         style: TextStyle(color: palette.muted),
                       ),
                       const SizedBox(height: defaultPadding * 1.5),
+                      const GoogleSignInButton(),
+                      const SizedBox(height: defaultPadding),
+                      Row(
+                        children: [
+                          Expanded(child: Divider(color: palette.border)),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              tr(context, 'or'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: palette.muted,
+                              ),
+                            ),
+                          ),
+                          Expanded(child: Divider(color: palette.border)),
+                        ],
+                      ),
+                      const SizedBox(height: defaultPadding * 1.5),
                       TextFormField(
                         controller: _nameCtrl,
-                        autofocus: true,
                         autofillHints: const [AutofillHints.name],
                         textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
@@ -257,25 +275,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 ),
                         ),
                       ),
-                      const SizedBox(height: defaultPadding),
-                      Row(
-                        children: [
-                          Expanded(child: Divider(color: palette.border)),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                              tr(context, 'or'),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: palette.muted,
-                              ),
-                            ),
-                          ),
-                          Expanded(child: Divider(color: palette.border)),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      const GoogleSignInButton(),
                       const SizedBox(height: defaultPadding),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,

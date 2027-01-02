@@ -112,10 +112,28 @@ class _LoginScreenState extends State<LoginScreen> {
                         textAlign: TextAlign.center,
                         style: TextStyle(color: palette.muted),
                       ),
-                      const SizedBox(height: defaultPadding * 2),
+                      const SizedBox(height: defaultPadding * 1.5),
+                      const GoogleSignInButton(),
+                      const SizedBox(height: defaultPadding),
+                      Row(
+                        children: [
+                          Expanded(child: Divider(color: palette.border)),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              tr(context, 'or'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: palette.muted,
+                              ),
+                            ),
+                          ),
+                          Expanded(child: Divider(color: palette.border)),
+                        ],
+                      ),
+                      const SizedBox(height: defaultPadding * 1.5),
                       TextFormField(
                         controller: _emailCtrl,
-                        autofocus: true,
                         autofillHints: const [AutofillHints.email],
                         textInputAction: TextInputAction.next,
                         keyboardType: TextInputType.emailAddress,
@@ -195,25 +213,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                         ),
                       ),
-                      const SizedBox(height: defaultPadding),
-                      Row(
-                        children: [
-                          Expanded(child: Divider(color: palette.border)),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                              tr(context, 'or'),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: palette.muted,
-                              ),
-                            ),
-                          ),
-                          Expanded(child: Divider(color: palette.border)),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      const GoogleSignInButton(),
                       const SizedBox(height: defaultPadding),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
