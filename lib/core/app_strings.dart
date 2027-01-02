@@ -369,6 +369,8 @@ class AppStrings {
       'google_account_exists':
           'Cet e-mail est déjà associé à une autre méthode de connexion.',
       'google_sign_in_error': 'Impossible de se connecter avec Google.',
+      'google_configuration_error': 'La configuration Google de cette application est invalide. Installez la dernière version.',
+      'google_popup_blocked': 'Le navigateur a bloqué la fenêtre Google. Autorisez les fenêtres pop-up puis réessayez.',
       'free_shipping_progress':
           'Ajoutez {amount} MAD pour la livraison gratuite',
       'low_stock': 'Stock faible',
@@ -804,6 +806,8 @@ class AppStrings {
       'google_account_exists':
           'This email is already linked to another sign-in method.',
       'google_sign_in_error': 'Could not sign in with Google.',
+      'google_configuration_error': 'Google sign-in is not configured correctly for this app. Install the latest version.',
+      'google_popup_blocked': 'Your browser blocked the Google window. Allow pop-ups and try again.',
       'free_shipping_progress': 'Add {amount} MAD for free shipping',
       'low_stock': 'Low stock',
       'out_of_stock_error': 'Some products are no longer in stock.',
@@ -1228,6 +1232,10 @@ class AppStrings {
       'google_not_enabled': 'تسجيل الدخول عبر Google غير مُفعّل بعد.',
       'google_account_exists': 'هذا البريد مرتبط بالفعل بطريقة دخول أخرى.',
       'google_sign_in_error': 'تعذر تسجيل الدخول عبر Google.',
+      'google_configuration_error':
+          'إعدادات Google غير صحيحة لهذا التطبيق. ثبّت أحدث إصدار.',
+      'google_popup_blocked':
+          'حظر المتصفح نافذة Google. اسمح بالنوافذ المنبثقة ثم أعد المحاولة.',
       'free_shipping_progress': 'أضف {amount} MAD للحصول على توصيل مجاني',
       'low_stock': 'مخزون منخفض',
       'out_of_stock_error': 'بعض المنتجات لم تعد متوفرة في المخزون.',

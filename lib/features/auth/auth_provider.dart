@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 class AuthProvider extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -17,6 +18,7 @@ class AuthProvider extends ChangeNotifier {
   String? _verificationErrorKey;
   StreamSubscription<User?>? _authSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _roleSub;
+  Future<void>? _googleSignInInitialization;
 
   AuthProvider() {
     _authSub = _auth.authStateChanges().listen(_onAuthChanged);
@@ -115,9 +117,21 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> signInWithGoogle() async {
-    final provider = GoogleAuthProvider();
-    provider.setCustomParameters({'prompt': 'select_account'});
-    final credential = await _auth.signInWithProvider(provider);
+    final UserCredential credential;
+    if (kIsWeb) {
+      final provider = GoogleAuthProvider();
+      provider.setCustomParameters({'prompt': 'select_account'});
+      credential = await _auth.signInWithPopup(provider);
+    } else {
+      _googleSignInInitialization ??= GoogleSignIn.instance.initialize();
+      await _googleSignInInitialization;
+      final googleUser = await GoogleSignIn.instance.authenticate();
+      credential = await _auth.signInWithCredential(
+        GoogleAuthProvider.credential(
+          idToken: googleUser.authentication.idToken,
+        ),
+      );
+    }
     final user = credential.user;
     if (user == null) return;
     final ref = _db.collection('users').doc(user.uid);

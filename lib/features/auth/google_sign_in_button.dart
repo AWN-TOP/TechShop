@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -17,17 +18,29 @@ class GoogleSignInButton extends StatefulWidget {
 class _GoogleSignInButtonState extends State<GoogleSignInButton> {
   bool _loading = false;
 
-  String _errorKey(FirebaseAuthException error) {
+  String _errorKey(Object error) {
+    if (error is GoogleSignInException &&
+        (error.code == GoogleSignInExceptionCode.clientConfigurationError ||
+            error.code ==
+                GoogleSignInExceptionCode.providerConfigurationError)) {
+      return 'google_configuration_error';
+    }
+    if (error is! FirebaseAuthException) return 'google_sign_in_error';
     if (error.code == 'operation-not-allowed') return 'google_not_enabled';
     if (error.code == 'account-exists-with-different-credential') {
       return 'google_account_exists';
     }
     if (error.code == 'network-request-failed') return 'network_error';
     if (error.code == 'unauthorized-domain') return 'auth_domain_error';
+    if (error.code == 'popup-blocked') return 'google_popup_blocked';
     return 'google_sign_in_error';
   }
 
-  bool _isCancellation(FirebaseAuthException error) {
+  bool _isCancellation(Object error) {
+    if (error is GoogleSignInException) {
+      return error.code == GoogleSignInExceptionCode.canceled;
+    }
+    if (error is! FirebaseAuthException) return false;
     final code = error.code.toLowerCase();
     return code.contains('cancel') || code.contains('closed');
   }
@@ -37,15 +50,10 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
     setState(() => _loading = true);
     try {
       await context.read<AuthProvider>().signInWithGoogle();
-    } on FirebaseAuthException catch (error) {
+    } catch (error) {
       if (!mounted || _isCancellation(error)) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(tr(context, _errorKey(error)))));
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr(context, 'google_sign_in_error'))),
-      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
