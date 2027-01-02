@@ -9,6 +9,7 @@ import '../../core/app_strings.dart';
 import '../../core/constants.dart';
 import '../../shared/widgets/awn_logo.dart';
 import 'auth_provider.dart';
+import 'google_sign_in_button.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -34,9 +35,9 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     try {
       await context.read<AuthProvider>().signIn(
-            email: _emailCtrl.text,
-            password: _passwordCtrl.text,
-          );
+        email: _emailCtrl.text,
+        password: _passwordCtrl.text,
+      );
     } catch (e) {
       setState(() => _errorKey = _friendlyKey(e));
     } finally {
@@ -53,9 +54,9 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await context.read<AuthProvider>().sendPasswordReset(email);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr(context, 'reset_email_sent'))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tr(context, 'reset_email_sent'))));
     } catch (error) {
       if (!mounted) return;
       var key = 'reset_email_error';
@@ -64,9 +65,8 @@ class _LoginScreenState extends State<LoginScreen> {
         if (error.code == 'unauthorized-domain') key = 'auth_domain_error';
         if (error.code == 'network-request-failed') key = 'network_error';
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr(context, key))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr(context, key))));
     }
   }
 
@@ -146,9 +146,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           suffixIcon: IconButton(
                             onPressed: () =>
                                 setState(() => _obscure = !_obscure),
-                            icon: Icon(_obscure
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined),
+                            icon: Icon(
+                              _obscure
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
                           ),
                         ),
                         validator: (v) {
@@ -167,8 +169,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       if (_errorKey != null) ...[
                         const SizedBox(height: defaultPadding),
-                        Text(tr(context, _errorKey!),
-                            style: const TextStyle(color: errorColor)),
+                        Text(
+                          tr(context, _errorKey!),
+                          style: const TextStyle(color: errorColor),
+                        ),
                       ],
                       const SizedBox(height: defaultPadding * 1.5),
                       ElevatedButton(
@@ -181,18 +185,43 @@ class _LoginScreenState extends State<LoginScreen> {
                                   width: 22,
                                   height: 22,
                                   child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.white),
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
                                 )
-                              : Text(tr(context, 'login'),
-                                  key: const ValueKey('label')),
+                              : Text(
+                                  tr(context, 'login'),
+                                  key: const ValueKey('label'),
+                                ),
                         ),
                       ),
                       const SizedBox(height: defaultPadding),
                       Row(
+                        children: [
+                          Expanded(child: Divider(color: palette.border)),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              tr(context, 'or'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: palette.muted,
+                              ),
+                            ),
+                          ),
+                          Expanded(child: Divider(color: palette.border)),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const GoogleSignInButton(),
+                      const SizedBox(height: defaultPadding),
+                      Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(tr(context, 'no_account'),
-                              style: TextStyle(color: palette.muted)),
+                          Text(
+                            tr(context, 'no_account'),
+                            style: TextStyle(color: palette.muted),
+                          ),
                           TextButton(
                             onPressed: () => context.go('/register'),
                             child: Text(tr(context, 'create_account')),

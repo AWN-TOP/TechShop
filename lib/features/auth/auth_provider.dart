@@ -114,6 +114,24 @@ class AuthProvider extends ChangeNotifier {
     ]);
   }
 
+  Future<void> signInWithGoogle() async {
+    final provider = GoogleAuthProvider();
+    provider.setCustomParameters({'prompt': 'select_account'});
+    final credential = await _auth.signInWithProvider(provider);
+    final user = credential.user;
+    if (user == null) return;
+    final ref = _db.collection('users').doc(user.uid);
+    final snap = await ref.get();
+    if (!snap.exists) {
+      await ref.set({
+        'name': user.displayName ?? '',
+        'email': user.email ?? '',
+        'role': 'client',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+  }
+
   Future<void> sendPasswordReset(String email) =>
       _auth.sendPasswordResetEmail(email: email.trim());
 

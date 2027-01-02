@@ -7,6 +7,7 @@ import '../../core/app_palette.dart';
 import '../../core/app_strings.dart';
 import '../../core/constants.dart';
 import 'auth_provider.dart';
+import 'google_sign_in_button.dart';
 
 const _signupGenderKeys = ['male', 'female'];
 
@@ -256,6 +257,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 ),
                         ),
                       ),
+                      const SizedBox(height: defaultPadding),
+                      Row(
+                        children: [
+                          Expanded(child: Divider(color: palette.border)),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              tr(context, 'or'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: palette.muted,
+                              ),
+                            ),
+                          ),
+                          Expanded(child: Divider(color: palette.border)),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const GoogleSignInButton(),
                       const SizedBox(height: defaultPadding),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
