@@ -8,6 +8,8 @@ import '../../core/app_strings.dart';
 import '../../core/constants.dart';
 import 'auth_provider.dart';
 
+const _signupGenderKeys = ['male', 'female'];
+
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -18,11 +20,30 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
+  final _birthDateCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
+  DateTime? _birthDate;
+  String _gender = '';
   bool _loading = false;
   bool _obscure = true;
   String? _errorKey;
+
+  Future<void> _pickBirthDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _birthDate ?? DateTime(now.year - 18, now.month, now.day),
+      firstDate: DateTime(1900),
+      lastDate: now,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _birthDate = picked;
+      _birthDateCtrl.text = _formatDate(picked);
+    });
+  }
 
   Future<void> _submit() async {
     TextInput.finishAutofillContext();
@@ -33,10 +54,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
     try {
       await context.read<AuthProvider>().signUp(
-            name: _nameCtrl.text,
-            email: _emailCtrl.text,
-            password: _passwordCtrl.text,
-          );
+        name: _nameCtrl.text,
+        email: _emailCtrl.text,
+        password: _passwordCtrl.text,
+        phone: _phoneCtrl.text,
+        dateOfBirth: _isoDate(_birthDate!),
+        gender: _gender,
+      );
     } catch (e) {
       setState(() => _errorKey = _friendlyKey(e));
     } finally {
@@ -56,6 +80,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void dispose() {
     _nameCtrl.dispose();
+    _birthDateCtrl.dispose();
+    _phoneCtrl.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
@@ -85,9 +111,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     children: [
                       Text(
                         tr(context, 'create_account'),
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
+                        style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: defaultPadding / 2),
@@ -107,6 +131,54 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                         validator: (v) => (v == null || v.trim().isEmpty)
                             ? tr(context, 'name_required')
+                            : null,
+                      ),
+                      const SizedBox(height: defaultPadding),
+                      TextFormField(
+                        controller: _birthDateCtrl,
+                        readOnly: true,
+                        onTap: _pickBirthDate,
+                        decoration: InputDecoration(
+                          hintText: tr(context, 'date_of_birth'),
+                          prefixIcon: const Icon(Icons.cake_outlined),
+                          suffixIcon: const Icon(Icons.calendar_month_outlined),
+                        ),
+                        validator: (_) => _birthDate == null
+                            ? tr(context, 'required_field')
+                            : null,
+                      ),
+                      const SizedBox(height: defaultPadding),
+                      TextFormField(
+                        controller: _phoneCtrl,
+                        autofillHints: const [AutofillHints.telephoneNumber],
+                        textInputAction: TextInputAction.next,
+                        keyboardType: TextInputType.phone,
+                        decoration: InputDecoration(
+                          hintText: tr(context, 'phone_number'),
+                          prefixIcon: const Icon(Icons.phone_outlined),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? tr(context, 'required_field')
+                            : null,
+                      ),
+                      const SizedBox(height: defaultPadding),
+                      DropdownButtonFormField<String>(
+                        initialValue: _gender.isEmpty ? null : _gender,
+                        hint: Text(tr(context, 'gender')),
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.wc_outlined),
+                        ),
+                        items: [
+                          for (final key in _signupGenderKeys)
+                            DropdownMenuItem(
+                              value: key,
+                              child: Text(tr(context, key)),
+                            ),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _gender = value ?? ''),
+                        validator: (value) => value == null
+                            ? tr(context, 'required_field')
                             : null,
                       ),
                       const SizedBox(height: defaultPadding),
@@ -142,9 +214,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           suffixIcon: IconButton(
                             onPressed: () =>
                                 setState(() => _obscure = !_obscure),
-                            icon: Icon(_obscure
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined),
+                            icon: Icon(
+                              _obscure
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
                           ),
                         ),
                         validator: (v) {
@@ -156,8 +230,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                       if (_errorKey != null) ...[
                         const SizedBox(height: defaultPadding),
-                        Text(tr(context, _errorKey!),
-                            style: const TextStyle(color: errorColor)),
+                        Text(
+                          tr(context, _errorKey!),
+                          style: const TextStyle(color: errorColor),
+                        ),
                       ],
                       const SizedBox(height: defaultPadding * 1.5),
                       ElevatedButton(
@@ -170,18 +246,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   width: 22,
                                   height: 22,
                                   child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.white),
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
                                 )
-                              : Text(tr(context, 'signup'),
-                                  key: const ValueKey('label')),
+                              : Text(
+                                  tr(context, 'signup'),
+                                  key: const ValueKey('label'),
+                                ),
                         ),
                       ),
                       const SizedBox(height: defaultPadding),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(tr(context, 'have_account'),
-                              style: TextStyle(color: palette.muted)),
+                          Text(
+                            tr(context, 'have_account'),
+                            style: TextStyle(color: palette.muted),
+                          ),
                           TextButton(
                             onPressed: () => context.go('/login'),
                             child: Text(tr(context, 'login')),
@@ -198,4 +280,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
     );
   }
+}
+
+String _formatDate(DateTime date) {
+  final day = date.day.toString().padLeft(2, '0');
+  final month = date.month.toString().padLeft(2, '0');
+  return '$day/$month/${date.year}';
+}
+
+String _isoDate(DateTime date) {
+  final day = date.day.toString().padLeft(2, '0');
+  final month = date.month.toString().padLeft(2, '0');
+  return '${date.year}-$month-$day';
 }

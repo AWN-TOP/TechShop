@@ -12,6 +12,7 @@ import '../features/cart/cart_screen.dart';
 import '../features/catalog/catalog_screen.dart';
 import '../features/orders/orders_screen.dart';
 import '../features/profile/profile_screen.dart';
+import 'widgets/press_scale.dart';
 
 class HomeShell extends StatelessWidget {
   final int index;
@@ -87,10 +88,7 @@ class HomeShell extends StatelessWidget {
             child: SlideTransition(position: slide, child: child),
           );
         },
-        child: KeyedSubtree(
-          key: ValueKey(safeIndex),
-          child: pages[safeIndex],
-        ),
+        child: KeyedSubtree(key: ValueKey(safeIndex), child: pages[safeIndex]),
       ),
       extendBody: true,
       bottomNavigationBar: SafeArea(
@@ -100,10 +98,10 @@ class HomeShell extends StatelessWidget {
           heightFactor: 1,
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 32),
-            height: 58,
+            height: 66,
             decoration: BoxDecoration(
               color: palette.card.withValues(alpha: 0.94),
-              borderRadius: BorderRadius.circular(30),
+              borderRadius: BorderRadius.circular(33),
               border: Border.all(color: palette.border),
               boxShadow: [
                 BoxShadow(
@@ -114,7 +112,7 @@ class HomeShell extends StatelessWidget {
               ],
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(30),
+              borderRadius: BorderRadius.circular(33),
               child: Row(
                 children: [
                   for (var i = 0; i < items.length; i++)
@@ -168,53 +166,94 @@ class _NavButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final activeColor = palette.text;
+    final activeColor = active ? primaryColor : palette.faint;
     return Semantics(
       button: true,
+      selected: active,
       label: data.label,
       child: InkWell(
         onTap: onTap,
-        customBorder: const CircleBorder(),
+        borderRadius: BorderRadius.circular(28),
         child: Center(
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              AnimatedScale(
-                scale: active ? 1.0 : 0.92,
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOut,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  child: Icon(
-                    active ? data.icon : data.outlineIcon,
-                    key: ValueKey(active),
-                    size: 24,
-                    color: active ? activeColor : palette.faint,
+          child: HoverLift(
+            hoverScale: 1.06,
+            pressedScale: 0.94,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3,
                   ),
-                ),
-              ),
-              if (data.badge > 0)
-                Positioned(
-                  right: -6,
-                  top: -4,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 4, vertical: 1),
-                    decoration: const BoxDecoration(
-                      color: primaryColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '${data.badge}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 8,
-                        fontWeight: FontWeight.w700,
+                  decoration: BoxDecoration(
+                    color: active
+                        ? primaryColor.withValues(alpha: 0.12)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AnimatedScale(
+                        scale: active ? 1.0 : 0.92,
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOut,
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 180),
+                          child: Icon(
+                            active ? data.icon : data.outlineIcon,
+                            key: ValueKey(active),
+                            size: 23,
+                            color: activeColor,
+                          ),
+                        ),
                       ),
+                      if (data.badge > 0)
+                        Positioned(
+                          right: -7,
+                          top: -5,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 1,
+                            ),
+                            decoration: const BoxDecoration(
+                              color: primaryColor,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              '${data.badge}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 8,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Text(
+                    data.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      height: 1,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      color: activeColor,
                     ),
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

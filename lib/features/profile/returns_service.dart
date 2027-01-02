@@ -57,6 +57,19 @@ class ReturnsService {
     });
   }
 
+  Stream<List<ReturnRequest>> allReturns() {
+    return _db.collection('returns').snapshots().map((snap) {
+      final list = snap.docs.map(ReturnRequest.fromDoc).toList();
+      list.sort((a, b) => (b.createdAt ?? DateTime(2000))
+          .compareTo(a.createdAt ?? DateTime(2000)));
+      return list;
+    });
+  }
+
+  Future<void> updateStatus(String id, String status) async {
+    await _db.collection('returns').doc(id).update({'status': status});
+  }
+
   Stream<List<ReturnRequest>> userReturns(String userId) {
     return _db
         .collection('returns')

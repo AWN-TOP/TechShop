@@ -49,3 +49,6 @@ app.*.map.json
 
 # Capy
 .capy-managed.json
+
+# Firebase Functions
+functions/node_modules/

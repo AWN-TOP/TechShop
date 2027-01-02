@@ -10,7 +10,11 @@ class AuthProvider extends ChangeNotifier {
 
   User? _user;
   String _role = 'client';
+  String _phone = '';
+  String _dateOfBirth = '';
+  String _gender = '';
   bool _initializing = true;
+  String? _verificationErrorKey;
   StreamSubscription<User?>? _authSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _roleSub;
 
@@ -20,9 +24,13 @@ class AuthProvider extends ChangeNotifier {
 
   User? get user => _user;
   String get role => _role;
+  String get phone => _phone;
+  String get dateOfBirth => _dateOfBirth;
+  String get gender => _gender;
   bool get isAdmin => _role == 'admin';
   bool get isAuthenticated => _user != null;
   bool get initializing => _initializing;
+  String? get verificationErrorKey => _verificationErrorKey;
 
   String get displayName {
     final name = _user?.displayName;
@@ -39,15 +47,28 @@ class AuthProvider extends ChangeNotifier {
 
     if (user == null) {
       _role = 'client';
+      _phone = '';
+      _dateOfBirth = '';
+      _gender = '';
       notifyListeners();
       return;
     }
 
     notifyListeners();
     _roleSub = _db.collection('users').doc(user.uid).snapshots().listen((snap) {
-      final role = snap.data()?['role'] as String?;
-      if (role != null && role != _role) {
+      final data = snap.data() ?? const <String, dynamic>{};
+      final role = data['role'] as String? ?? 'client';
+      final phone = data['phone'] as String? ?? '';
+      final dateOfBirth = data['dateOfBirth'] as String? ?? '';
+      final gender = data['gender'] as String? ?? '';
+      if (role != _role ||
+          phone != _phone ||
+          dateOfBirth != _dateOfBirth ||
+          gender != _gender) {
         _role = role;
+        _phone = phone;
+        _dateOfBirth = dateOfBirth;
+        _gender = gender;
         notifyListeners();
       }
     });
@@ -64,31 +85,117 @@ class AuthProvider extends ChangeNotifier {
     required String name,
     required String email,
     required String password,
+    required String phone,
+    required String dateOfBirth,
+    required String gender,
   }) async {
     final cred = await _auth.createUserWithEmailAndPassword(
       email: email.trim(),
       password: password,
     );
     final user = cred.user!;
-    await user.updateDisplayName(name.trim());
-    await _db.collection('users').doc(user.uid).set({
-      'name': name.trim(),
-      'email': email.trim(),
-      'role': 'client',
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    await user.reload();
-    await _onAuthChanged(_auth.currentUser);
+    _verificationErrorKey = null;
+    await Future.wait([
+      user.updateDisplayName(name.trim()),
+      _db.collection('users').doc(user.uid).set({
+        'name': name.trim(),
+        'email': email.trim(),
+        'phone': phone.trim(),
+        'dateOfBirth': dateOfBirth.trim(),
+        'gender': gender.trim(),
+        'role': 'client',
+        'createdAt': FieldValue.serverTimestamp(),
+      }),
+      user.sendEmailVerification().catchError((Object error) {
+        _verificationErrorKey = error is FirebaseAuthException
+            ? error.code
+            : 'unknown';
+      }),
+    ]);
   }
 
-  Future<void> updateName(String name) async {
+  Future<void> sendPasswordReset(String email) =>
+      _auth.sendPasswordResetEmail(email: email.trim());
+
+  bool get emailVerified => _user?.emailVerified ?? false;
+
+  Future<void> sendVerificationEmail() async {
+    final user = _user;
+    if (user == null || user.emailVerified) return;
+    _verificationErrorKey = null;
+    try {
+      await user.sendEmailVerification();
+      notifyListeners();
+    } on FirebaseAuthException catch (error) {
+      _verificationErrorKey = error.code;
+      notifyListeners();
+      rethrow;
+    } catch (_) {
+      _verificationErrorKey = 'unknown';
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<void> reloadUser() async {
     final user = _user;
     if (user == null) return;
-    await user.updateDisplayName(name.trim());
-    await _db.collection('users').doc(user.uid).update({'name': name.trim()});
     await user.reload();
     _user = _auth.currentUser;
     notifyListeners();
+  }
+
+  Future<void> updateName(String name) async {
+    await updateProfile(name: name);
+  }
+
+  Future<void> updateProfile({
+    String? name,
+    String? phone,
+    String? dateOfBirth,
+    String? gender,
+  }) async {
+    final user = _user;
+    if (user == null) return;
+    final updates = <String, dynamic>{};
+    final trimmedName = name?.trim();
+    if (trimmedName != null && trimmedName.isNotEmpty) {
+      await user.updateDisplayName(trimmedName);
+      updates['name'] = trimmedName;
+    }
+    if (phone != null) {
+      updates['phone'] = phone.trim();
+    }
+    if (dateOfBirth != null) {
+      updates['dateOfBirth'] = dateOfBirth.trim();
+    }
+    if (gender != null) {
+      updates['gender'] = gender.trim();
+    }
+    if (updates.isNotEmpty) {
+      await _db
+          .collection('users')
+          .doc(user.uid)
+          .set(updates, SetOptions(merge: true));
+    }
+    await user.reload();
+    _user = _auth.currentUser;
+    notifyListeners();
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _user;
+    final email = user?.email;
+    if (user == null || email == null) return;
+    final credential = EmailAuthProvider.credential(
+      email: email,
+      password: currentPassword,
+    );
+    await user.reauthenticateWithCredential(credential);
+    await user.updatePassword(newPassword);
   }
 
   Future<void> signOut() => _auth.signOut();

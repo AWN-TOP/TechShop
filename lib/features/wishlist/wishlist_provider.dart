@@ -24,11 +24,6 @@ class WishlistProvider extends ChangeNotifier {
 
   Future<void> _init() async {
     _prefs = await SharedPreferences.getInstance();
-    _ids
-      ..clear()
-      ..addAll(_prefs?.getStringList(_prefsKey) ?? const []);
-    notifyListeners();
-
     _authSub = _auth.authStateChanges().listen(_onAuthChanged);
   }
 
@@ -36,22 +31,33 @@ class WishlistProvider extends ChangeNotifier {
   int get count => _ids.length;
   bool contains(String productId) => _ids.contains(productId);
 
+  String _localKey(String uid) => '${_prefsKey}_$uid';
+
   Future<void> _onAuthChanged(User? user) async {
     _docSub?.cancel();
     _docSub = null;
     _uid = user?.uid;
-    if (user == null) return;
+    if (user == null) {
+      if (_ids.isNotEmpty) {
+        _ids.clear();
+        notifyListeners();
+      }
+      return;
+    }
 
-    _docSub = _db
-        .collection('wishlists')
-        .doc(user.uid)
-        .snapshots()
-        .listen((snap) {
+    final uid = user.uid;
+    _ids
+      ..clear()
+      ..addAll(_prefs?.getStringList(_localKey(uid)) ?? const []);
+    notifyListeners();
+
+    _docSub = _db.collection('wishlists').doc(uid).snapshots().listen((snap) {
+      if (_uid != uid) return;
       final raw = (snap.data()?['productIds'] as List?) ?? const [];
       final remote = raw.map((e) => e.toString()).toSet();
       final merged = {..._ids, ...remote};
-      if (merged.length != remote.length || !merged.containsAll(remote)) {
-        _saveRemote();
+      if (merged.length != remote.length) {
+        unawaited(_saveRemoteIds(uid, merged));
       }
       if (merged.length != _ids.length || !merged.containsAll(_ids)) {
         _ids
@@ -71,19 +77,20 @@ class WishlistProvider extends ChangeNotifier {
     }
     notifyListeners();
     await _persistLocal();
-    await _saveRemote();
+    await _saveRemoteIds(_uid, _ids);
   }
 
   Future<void> _persistLocal() async {
-    await _prefs?.setStringList(_prefsKey, _ids.toList());
+    final uid = _uid;
+    if (uid == null) return;
+    await _prefs?.setStringList(_localKey(uid), _ids.toList());
   }
 
-  Future<void> _saveRemote() async {
-    final uid = _uid;
+  Future<void> _saveRemoteIds(String? uid, Set<String> ids) async {
     if (uid == null) return;
     try {
       await _db.collection('wishlists').doc(uid).set({
-        'productIds': _ids.toList(),
+        'productIds': ids.toList(),
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (_) {

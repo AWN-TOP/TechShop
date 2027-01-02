@@ -43,6 +43,29 @@ class WalletService {
     });
   }
 
+  Future<bool> debit(String uid, double amount, String label) async {
+    final ref = _db.collection('wallets').doc(uid);
+    return _db.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      final data = snap.data() ?? {};
+      final balance = (data['balance'] as num?)?.toDouble() ?? 0;
+      if (balance < amount) return false;
+      final raw = (data['transactions'] as List?) ?? const [];
+      final list = raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      list.add({
+        'label': label,
+        'amount': -amount,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      tx.set(ref, {
+        'balance': balance - amount,
+        'transactions': list,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      return true;
+    });
+  }
+
   Future<void> topUp(String uid, double amount) async {
     final ref = _db.collection('wallets').doc(uid);
     await _db.runTransaction((tx) async {

@@ -49,6 +49,19 @@ class ReviewsService {
     });
   }
 
+  Stream<List<ProductReview>> allReviews() {
+    return _db.collection('reviews').snapshots().map((snap) {
+      final list = snap.docs.map(ProductReview.fromDoc).toList();
+      list.sort((a, b) => (b.createdAt ?? DateTime(2000))
+          .compareTo(a.createdAt ?? DateTime(2000)));
+      return list;
+    });
+  }
+
+  Future<void> deleteReview(String reviewId) async {
+    await _db.collection('reviews').doc(reviewId).delete();
+  }
+
   Future<void> submitReview({
     required String productId,
     required String userId,

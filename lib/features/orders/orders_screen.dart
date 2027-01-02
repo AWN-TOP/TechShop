@@ -35,6 +35,16 @@ class OrdersScreen extends StatefulWidget {
 
 class _OrdersScreenState extends State<OrdersScreen> {
   late final Stream<List<Order>> _stream;
+  String _filter = 'all';
+
+  static const _filters = [
+    'all',
+    'en attente',
+    'en préparation',
+    'expédiée',
+    'livrée',
+    'annulée',
+  ];
 
   @override
   void initState() {
@@ -46,11 +56,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final canPop = context.canPop();
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: Icon(Icons.home_outlined, color: palette.text),
-          onPressed: () => context.go('/catalog'),
+          icon: Icon(
+            canPop ? Icons.arrow_back_rounded : Icons.home_outlined,
+            color: palette.text,
+          ),
+          onPressed: () {
+            if (canPop) {
+              context.pop();
+            } else {
+              context.go('/catalog');
+            }
+          },
         ),
         title: Text(tr(context, 'my_orders')),
       ),
@@ -69,21 +89,84 @@ class _OrdersScreenState extends State<OrdersScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.receipt_long_outlined,
-                      size: 56, color: palette.faint),
+                  Icon(
+                    Icons.receipt_long_outlined,
+                    size: 56,
+                    color: palette.faint,
+                  ),
                   const SizedBox(height: defaultPadding),
-                  Text(tr(context, 'no_orders'),
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w600)),
+                  Text(
+                    tr(context, 'no_orders'),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             );
           }
-          return ListView.separated(
-            padding: const EdgeInsets.all(defaultPadding),
-            itemCount: orders.length,
-            separatorBuilder: (_, _) => const SizedBox(height: defaultPadding),
-            itemBuilder: (context, i) => _OrderCard(order: orders[i]),
+          final visible = _filter == 'all'
+              ? orders
+              : orders.where((order) => order.status == _filter).toList();
+          return CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 58,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: defaultPadding,
+                      vertical: 10,
+                    ),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _filters.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final filter = _filters[index];
+                      final count = filter == 'all'
+                          ? orders.length
+                          : orders
+                                .where((order) => order.status == filter)
+                                .length;
+                      return _OrderFilter(
+                        label: filter == 'all'
+                            ? tr(context, 'all')
+                            : tr(context, statusKey(filter)),
+                        count: count,
+                        selected: _filter == filter,
+                        onTap: () => setState(() => _filter = filter),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              if (visible.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Text(
+                      tr(context, 'no_orders_filter'),
+                      style: TextStyle(color: palette.muted),
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    defaultPadding,
+                    4,
+                    defaultPadding,
+                    defaultPadding,
+                  ),
+                  sliver: SliverList.separated(
+                    itemCount: visible.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: defaultPadding),
+                    itemBuilder: (context, i) => _OrderCard(order: visible[i]),
+                  ),
+                ),
+            ],
           );
         },
       ),
@@ -91,6 +174,69 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 }
 
+class _OrderFilter extends StatelessWidget {
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _OrderFilter({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Material(
+      color: selected ? primaryColor : palette.card,
+      borderRadius: BorderRadius.circular(24),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: selected ? primaryColor : palette.border),
+          ),
+          child: Row(
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? Colors.white : palette.text,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? Colors.white.withValues(alpha: .18)
+                      : palette.border.withValues(alpha: .45),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : palette.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _OrderCard extends StatelessWidget {
   final Order order;
@@ -108,6 +254,44 @@ class _OrderCard extends StatelessWidget {
     if (d == null) return tr(context, 'date_pending');
     String two(int v) => v.toString().padLeft(2, '0');
     return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  Future<void> _confirmCancel(BuildContext context, Order order) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr(ctx, 'cancel_order')),
+        content: Text(tr(ctx, 'cancel_order_confirm')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr(ctx, 'cancel')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr(ctx, 'delete_confirm')),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await OrdersService().cancelOrder(order.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(tr(context, 'order_cancelled'))));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr(context, 'cancel_order_error'))),
+        );
+      }
+    }
   }
 
   @override
@@ -132,8 +316,10 @@ class _OrderCard extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: statusColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(20),
@@ -141,7 +327,9 @@ class _OrderCard extends StatelessWidget {
                   child: Text(
                     tr(context, statusKey(order.status)),
                     style: TextStyle(
-                        color: statusColor, fontWeight: FontWeight.w600),
+                      color: statusColor,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -149,11 +337,10 @@ class _OrderCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               _date(context, order.createdAt),
-              style: TextStyle(
-                fontSize: 12,
-                color: palette.muted,
-              ),
+              style: TextStyle(fontSize: 12, color: palette.muted),
             ),
+            const SizedBox(height: 10),
+            _StatusTimeline(status: order.status),
             if (order.address.isNotEmpty || order.phone.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
@@ -187,19 +374,27 @@ class _OrderCard extends StatelessWidget {
                 children: [
                   Text(
                     '${tr(context, 'discount')} (${order.promoCode}): -${order.discount.toStringAsFixed(2)} MAD',
-                    style: const TextStyle(
-                        fontSize: 12, color: successColor),
+                    style: const TextStyle(fontSize: 12, color: successColor),
                   ),
                 ],
               ),
             ],
             const SizedBox(height: 8),
             Row(
-              mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                if (order.status == 'en attente')
+                  TextButton.icon(
+                    onPressed: () => _confirmCancel(context, order),
+                    style: TextButton.styleFrom(foregroundColor: errorColor),
+                    icon: const Icon(Icons.close_rounded, size: 16),
+                    label: Text(tr(context, 'cancel_order')),
+                  ),
+                const Spacer(),
                 Text(
                   tr(context, 'total_label').replaceAll(
-                      '{amount}', '${order.total.toStringAsFixed(2)} MAD'),
+                    '{amount}',
+                    '${order.total.toStringAsFixed(2)} MAD',
+                  ),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ],
@@ -207,6 +402,116 @@ class _OrderCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _StatusTimeline extends StatelessWidget {
+  final String status;
+  const _StatusTimeline({required this.status});
+
+  static const _steps = ['en attente', 'en préparation', 'expédiée', 'livrée'];
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    if (status == 'annulée') {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: errorColor.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.cancel_outlined, size: 15, color: errorColor),
+            const SizedBox(width: 6),
+            Text(
+              tr(context, 'status_cancelled'),
+              style: const TextStyle(
+                color: errorColor,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final current = _steps.indexOf(status);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr(context, 'order_status_title'),
+          style: TextStyle(
+            color: palette.muted,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            for (var i = 0; i < _steps.length; i++) ...[
+              Expanded(
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        if (i > 0)
+                          Expanded(
+                            child: Container(
+                              height: 2,
+                              color: i <= current
+                                  ? successColor
+                                  : palette.border,
+                            ),
+                          ),
+                        Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: i <= current ? successColor : palette.card,
+                            border: Border.all(
+                              color: i <= current
+                                  ? successColor
+                                  : palette.border,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                        if (i < _steps.length - 1)
+                          Expanded(
+                            child: Container(
+                              height: 2,
+                              color: i < current
+                                  ? successColor
+                                  : palette.border,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      tr(context, statusKey(_steps[i])),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        color: i <= current ? palette.text : palette.faint,
+                        fontWeight: i <= current
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 }

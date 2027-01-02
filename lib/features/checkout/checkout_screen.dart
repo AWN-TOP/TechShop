@@ -6,7 +6,11 @@ import '../../core/app_palette.dart';
 import '../../core/app_strings.dart';
 import '../../core/constants.dart';
 import '../auth/auth_provider.dart';
+
+import 'dart:async';
+
 import '../profile/address_store.dart';
+import '../profile/wallet_service.dart';
 import '../cart/cart_provider.dart';
 import '../orders/orders_service.dart';
 
@@ -23,13 +27,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final TextEditingController _phoneCtrl = TextEditingController();
   final TextEditingController _addressCtrl = TextEditingController();
   final TextEditingController _cityCtrl = TextEditingController();
+  final WalletService _walletService = WalletService();
+  StreamSubscription<WalletData>? _walletSub;
+  double _walletBalance = 0;
+  bool _useWallet = false;
   bool _submitting = false;
 
   @override
   void initState() {
     super.initState();
-    _nameCtrl =
-        TextEditingController(text: context.read<AuthProvider>().displayName);
+    _nameCtrl = TextEditingController(
+      text: context.read<AuthProvider>().displayName,
+    );
+    final uid = context.read<AuthProvider>().user?.uid;
+    if (uid != null) {
+      _walletSub = _walletService.walletStream(uid).listen((w) {
+        if (mounted) setState(() => _walletBalance = w.balance);
+      });
+    }
     AddressStore.load().then((list) {
       if (!mounted || list.isEmpty) return;
       final a = list.first;
@@ -50,6 +65,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   @override
   void dispose() {
+    _walletSub?.cancel();
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _addressCtrl.dispose();
@@ -67,31 +83,53 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final user = auth.user;
     if (user == null || cart.isEmpty) return;
 
+    if (_useWallet && _walletBalance < cart.grandTotal) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(context, 'wallet_insufficient'))),
+      );
+      return;
+    }
     setState(() => _submitting = true);
     try {
-      await OrdersService().placeOrder(
+      final ordersService = OrdersService();
+      final orderId = await ordersService.placeOrder(
         userId: user.uid,
         userName: _nameCtrl.text.trim(),
         items: cart.items,
         total: cart.grandTotal,
         address: _addressCtrl.text.trim(),
         phone: _phoneCtrl.text.trim(),
+        email: user.email ?? '',
         city: _cityCtrl.text.trim(),
-        paymentMethod: 'CMI à la livraison',
+        paymentMethod: _useWallet ? 'Portefeuille AWN' : 'CMI à la livraison',
         promoCode: cart.promoCode ?? '',
         discount: cart.discount,
+        shipping: cart.shipping,
       );
+      if (_useWallet) {
+        final ok = await _walletService.debit(
+          user.uid,
+          cart.grandTotal,
+          'order',
+        );
+        if (!ok) {
+          await ordersService.cancelOrder(orderId);
+          throw StateError('wallet');
+        }
+      }
       await cart.clear();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr(context, 'order_success'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr(context, 'order_success'))));
       context.go('/orders');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr(context, 'order_error'))),
-      );
+      final msg = e is StateError && e.message == 'wallet'
+          ? tr(context, 'wallet_insufficient')
+          : (e is StateError && e.message.startsWith('out_of_stock')
+                ? tr(context, 'out_of_stock_error')
+                : tr(context, 'order_error'));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -120,14 +158,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   Text(
                     tr(context, 'delivery_details'),
                     style: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 15),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
                   ),
                   const SizedBox(height: defaultPadding / 1.5),
                   TextFormField(
                     controller: _nameCtrl,
                     textInputAction: TextInputAction.next,
-                    decoration:
-                        InputDecoration(labelText: tr(context, 'full_name')),
+                    decoration: InputDecoration(
+                      labelText: tr(context, 'full_name'),
+                    ),
                     validator: _required,
                   ),
                   const SizedBox(height: 12),
@@ -135,15 +176,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     controller: _phoneCtrl,
                     keyboardType: TextInputType.phone,
                     textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(labelText: tr(context, 'phone')),
+                    decoration: InputDecoration(
+                      labelText: tr(context, 'phone'),
+                    ),
                     validator: _required,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _addressCtrl,
                     textInputAction: TextInputAction.next,
-                    decoration:
-                        InputDecoration(labelText: tr(context, 'address')),
+                    decoration: InputDecoration(
+                      labelText: tr(context, 'address'),
+                    ),
                     validator: _required,
                   ),
                   const SizedBox(height: 12),
@@ -157,15 +201,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   Text(
                     tr(context, 'payment_method'),
                     style: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 15),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
                   ),
                   const SizedBox(height: defaultPadding / 1.5),
                   Container(
                     padding: const EdgeInsets.all(defaultPadding),
                     decoration: BoxDecoration(
                       color: palette.card,
-                      borderRadius:
-                          BorderRadius.circular(defaultBorderRadius),
+                      borderRadius: BorderRadius.circular(defaultBorderRadius),
                       border: Border.all(color: palette.border),
                     ),
                     child: Row(
@@ -193,35 +238,86 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               Text(
                                 tr(context, 'cmi_on_delivery'),
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w700),
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 tr(context, 'secure_payment'),
                                 style: TextStyle(
-                                    color: palette.muted, fontSize: 12),
+                                  color: palette.muted,
+                                  fontSize: 12,
+                                ),
                               ),
                             ],
                           ),
                         ),
-                        Icon(Icons.verified_rounded,
-                            color: successColor, size: 20),
+                        Icon(
+                          Icons.verified_rounded,
+                          color: successColor,
+                          size: 20,
+                        ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: defaultPadding,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.card,
+                      borderRadius: BorderRadius.circular(defaultBorderRadius),
+                      border: Border.all(color: palette.border),
+                    ),
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      secondary: Icon(
+                        Icons.account_balance_wallet_outlined,
+                        color: palette.text,
+                      ),
+                      title: Text(
+                        tr(context, 'pay_with_wallet'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      subtitle: Text(
+                        _walletBalance >= cart.grandTotal
+                            ? '${_walletBalance.toStringAsFixed(2)} MAD'
+                            : tr(context, 'wallet_insufficient').replaceAll(
+                                '{amount}',
+                                _walletBalance.toStringAsFixed(2),
+                              ),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: _walletBalance >= cart.grandTotal
+                              ? successColor
+                              : palette.muted,
+                        ),
+                      ),
+                      value: _useWallet && _walletBalance >= cart.grandTotal,
+                      onChanged: _walletBalance >= cart.grandTotal
+                          ? (v) => setState(() => _useWallet = v)
+                          : null,
                     ),
                   ),
                   const SizedBox(height: defaultPadding * 1.5),
                   Text(
                     tr(context, 'order_summary'),
                     style: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 15),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
                   ),
                   const SizedBox(height: defaultPadding / 1.5),
                   Container(
                     padding: const EdgeInsets.all(defaultPadding),
                     decoration: BoxDecoration(
                       color: palette.card,
-                      borderRadius:
-                          BorderRadius.circular(defaultBorderRadius),
+                      borderRadius: BorderRadius.circular(defaultBorderRadius),
                       border: Border.all(color: palette.border),
                     ),
                     child: Column(
@@ -237,13 +333,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                        fontSize: 12.5, color: palette.text),
+                                      fontSize: 12.5,
+                                      color: palette.text,
+                                    ),
                                   ),
                                 ),
                                 Text(
                                   '${item.subtotal.toStringAsFixed(2)} MAD',
                                   style: TextStyle(
-                                      fontSize: 12.5, color: palette.text),
+                                    fontSize: 12.5,
+                                    color: palette.text,
+                                  ),
                                 ),
                               ],
                             ),
@@ -252,8 +352,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(tr(context, 'subtotal'),
-                                style: TextStyle(color: palette.muted)),
+                            Text(
+                              tr(context, 'subtotal'),
+                              style: TextStyle(color: palette.muted),
+                            ),
                             Text('${cart.total.toStringAsFixed(2)} MAD'),
                           ],
                         ),
@@ -273,17 +375,42 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ],
                           ),
                         ],
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              tr(context, 'shipping'),
+                              style: TextStyle(color: palette.muted),
+                            ),
+                            Text(
+                              cart.shipping == 0
+                                  ? tr(context, 'ship_free')
+                                  : '${cart.shipping.toStringAsFixed(0)} MAD',
+                              style: TextStyle(
+                                color: cart.shipping == 0
+                                    ? successColor
+                                    : palette.text,
+                              ),
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: 8),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(tr(context, 'total'),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700)),
+                            Text(
+                              tr(context, 'total'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                             Text(
                               '${cart.grandTotal.toStringAsFixed(2)} MAD',
                               style: const TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 16),
+                                fontWeight: FontWeight.w700,
+                                fontSize: 16,
+                              ),
                             ),
                           ],
                         ),
@@ -298,7 +425,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             width: 22,
                             height: 22,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : Text(tr(context, 'place_order')),
                   ),

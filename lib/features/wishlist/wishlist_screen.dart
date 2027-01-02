@@ -22,30 +22,34 @@ class WishlistScreen extends StatelessWidget {
     final wishlist = context.watch<WishlistProvider>();
     final service = CatalogService();
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: palette.text),
-          onPressed: () => context.go('/catalog'),
-        ),
-        title: Text('${tr(context, 'favorites')} (${wishlist.count})'),
-      ),
-      body: StreamBuilder<List<Product>>(
-        stream: service.productsStream(),
-        builder: (context, productSnap) {
-          return StreamBuilder<List<ProductCategory>>(
+    return StreamBuilder<List<Product>>(
+      stream: service.productsStream(),
+      builder: (context, productSnap) {
+        final products = (productSnap.data ?? [])
+            .where((p) => wishlist.contains(p.id))
+            .toList();
+        return Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: Icon(Icons.arrow_back, color: palette.text),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/catalog');
+                }
+              },
+            ),
+            title: Text('${tr(context, 'favorites')} (${products.length})'),
+          ),
+          body: StreamBuilder<List<ProductCategory>>(
             stream: service.categoriesStream(),
             builder: (context, categorySnap) {
               if (productSnap.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               }
               final categories = categorySnap.data ?? [];
-              final categoryNames = {
-                for (final c in categories) c.id: c.name,
-              };
-              final products = (productSnap.data ?? [])
-                  .where((p) => wishlist.contains(p.id))
-                  .toList();
+              final categoryNames = {for (final c in categories) c.id: c.name};
               if (products.isEmpty) {
                 return EmptyState(
                   icon: Icons.favorite_border_rounded,
@@ -63,7 +67,8 @@ class WishlistScreen extends StatelessWidget {
                   return ProductRowCard(
                     image: product.imageUrl,
                     heroTag: 'product-${product.id}',
-                    categoryName: categoryNames[product.categoryId] ??
+                    categoryName:
+                        categoryNames[product.categoryId] ??
                         tr(context, 'nav_shop'),
                     title: product.name,
                     price: product.price,
@@ -79,23 +84,25 @@ class WishlistScreen extends StatelessWidget {
                             context.read<CartProvider>().addProduct(product);
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text(tr(context, 'added_to_cart')
-                                    .replaceAll('{name}', product.name)),
+                                content: Text(
+                                  tr(
+                                    context,
+                                    'added_to_cart',
+                                  ).replaceAll('{name}', product.name),
+                                ),
                                 duration: const Duration(milliseconds: 1200),
                               ),
                             );
                           },
-                    press: () => context.push(
-                      '/product/${product.id}',
-                      extra: product,
-                    ),
+                    press: () =>
+                        context.push('/product/${product.id}', extra: product),
                   );
                 },
               );
             },
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

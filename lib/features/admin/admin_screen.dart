@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_palette.dart';
+import '../../core/constants.dart';
 import '../../core/app_strings.dart';
 import '../../shared/widgets/network_image_with_loader.dart';
 
@@ -12,9 +14,14 @@ import '../catalog/catalog_service.dart';
 import '../catalog/category_constants.dart';
 import '../catalog/demo_products.dart';
 import '../catalog/models/category.dart';
+import '../catalog/coupon_service.dart';
 import '../catalog/models/product.dart';
+import '../catalog/reviews_service.dart';
+import '../notifications/notifications_service.dart';
 import '../orders/order_model.dart';
+import '../orders/order_pdf_service.dart';
 import '../orders/orders_service.dart';
+import '../profile/returns_service.dart';
 
 class AdminScreen extends StatelessWidget {
   const AdminScreen({super.key});
@@ -22,7 +29,7 @@ class AdminScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 8,
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
@@ -31,19 +38,28 @@ class AdminScreen extends StatelessWidget {
           ),
           title: Text(tr(context, 'admin_title')),
           bottom: TabBar(
+            isScrollable: true,
             tabs: [
               Tab(text: tr(context, 'tab_products')),
               Tab(text: tr(context, 'tab_categories')),
               Tab(text: tr(context, 'tab_orders')),
+              Tab(text: tr(context, 'tab_returns')),
+              Tab(text: tr(context, 'tab_reviews')),
+              Tab(text: tr(context, 'tab_coupons')),
+              Tab(text: tr(context, 'tab_notifications')),
               Tab(text: tr(context, 'tab_stats')),
             ],
           ),
         ),
-        body: const TabBarView(
-          children: [
+        body: TabBarView(
+          children: const [
             _ProductsTab(),
             _CategoriesTab(),
             _OrdersTab(),
+            _ReturnsTab(),
+            _ReviewsTab(),
+            _CouponsTab(),
+            _NotificationsTab(),
             _StatsTab(),
           ],
         ),
@@ -252,6 +268,26 @@ class _ProductsTab extends StatelessWidget {
                                               .onSurfaceVariant,
                                         ),
                                       ),
+                                      if (p.stock <= 3)
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 3),
+                                          child: Row(
+                                            children: [
+                                              const Icon(
+                                                  Icons.warning_amber_rounded,
+                                                  size: 13,
+                                                  color: Color(0xFFF59E0B)),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                tr(context, 'low_stock'),
+                                                style: const TextStyle(
+                                                    fontSize: 11,
+                                                    color: Color(0xFFF59E0B),
+                                                    fontWeight: FontWeight.w600),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                     ],
                                   ),
                                 ),
@@ -917,6 +953,372 @@ class _CategoriesTab extends StatelessWidget {
   }
 }
 
+class _ReturnsTab extends StatelessWidget {
+  const _ReturnsTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final service = ReturnsService();
+    return StreamBuilder<List<ReturnRequest>>(
+      stream: service.allReturns(),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final returns = snap.data ?? [];
+        if (returns.isEmpty) {
+          return Center(child: Text(tr(context, 'no_returns_admin')));
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: returns.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (context, i) {
+            final r = returns[i];
+            final pending = r.status == 'en attente';
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            r.productName,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: pending
+                                ? const Color(0xFFF59E0B).withValues(alpha: .14)
+                                : (r.status == 'approuvé'
+                                    ? const Color(0xFF10B981).withValues(alpha: .14)
+                                    : const Color(0xFFEF4444).withValues(alpha: .14)),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            r.status,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: pending
+                                  ? const Color(0xFFF59E0B)
+                                  : (r.status == 'approuvé'
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFFEF4444)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      tr(context, 'client_label')
+                          .replaceAll('{name}', r.userName.isEmpty ? r.userId : r.userName),
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      tr(context, 'order_prefix').replaceAll(
+                          '{id}',
+                          r.orderId.length > 8
+                              ? r.orderId.substring(0, 8).toUpperCase()
+                              : r.orderId.toUpperCase()),
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(r.reason),
+                    if (pending) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: () async {
+                                await service.updateStatus(r.id, 'approuvé');
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                        content: Text(tr(context, 'return_approved'))),
+                                  );
+                                }
+                              },
+                              child: Text(tr(context, 'approve')),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () async {
+                                await service.updateStatus(r.id, 'refusé');
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                        content: Text(tr(context, 'return_refused'))),
+                                  );
+                                }
+                              },
+                              child: Text(tr(context, 'refuse')),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _ReviewsTab extends StatelessWidget {
+  const _ReviewsTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final service = ReviewsService();
+    return StreamBuilder<List<ProductReview>>(
+      stream: service.allReviews(),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final reviews = snap.data ?? [];
+        if (reviews.isEmpty) {
+          return Center(child: Text(tr(context, 'no_reviews_admin')));
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: reviews.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (context, i) {
+            final r = reviews[i];
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            r.userName.isEmpty ? tr(context, 'client_label').replaceAll('{name}', 'Client') : r.userName,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            for (int s = 1; s <= 5; s++)
+                              Icon(
+                                s <= r.rating.round()
+                                    ? Icons.star_rounded
+                                    : Icons.star_border_rounded,
+                                size: 16,
+                                color: const Color(0xFFF59E0B),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      r.productId,
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(r.comment),
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => _confirmDelete(context, service, r.id),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                        label: Text(tr(context, 'delete')),
+                        style: TextButton.styleFrom(foregroundColor: Colors.red),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _confirmDelete(
+      BuildContext context, ReviewsService service, String id) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr(context, 'delete_review_confirm')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr(context, 'cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr(context, 'delete')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await service.deleteReview(id);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(context, 'review_deleted'))),
+      );
+    }
+  }
+}
+
+class _CouponsTab extends StatelessWidget {
+  const _CouponsTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final service = CouponsService();
+    return StreamBuilder<List<Coupon>>(
+      stream: service.couponsStream(),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final coupons = snap.data ?? [];
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => _showCouponDialog(context, service),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: Text(tr(context, 'coupon_add')),
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
+                ),
+              ),
+            ),
+            Expanded(
+              child: coupons.isEmpty
+                  ? Center(child: Text(tr(context, 'no_coupons')))
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: coupons.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (context, i) {
+                        final c = coupons[i];
+                        return Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.local_offer_outlined),
+                            title: Text(c.code,
+                                style:
+                                    const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text(
+                                '${tr(context, 'coupon_percent')}: ${c.percent.toStringAsFixed(0)}% • ${tr(context, c.active ? 'coupon_active' : 'coupon_inactive')}'),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Switch(
+                                  value: c.active,
+                                  onChanged: (v) => service.save(Coupon(
+                                      code: c.code, percent: c.percent, active: v)),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline_rounded),
+                                  onPressed: () async {
+                                    await service.delete(c.code);
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                            content: Text(
+                                                tr(context, 'coupon_deleted'))),
+                                      );
+                                    }
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _showCouponDialog(
+      BuildContext context, CouponsService service) async {
+    final codeCtrl = TextEditingController();
+    final percentCtrl = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr(context, 'coupon_new')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: codeCtrl,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(labelText: tr(context, 'coupon_code')),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: percentCtrl,
+              keyboardType: TextInputType.number,
+              decoration:
+                  InputDecoration(labelText: tr(context, 'coupon_percent')),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr(context, 'cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr(context, 'save')),
+          ),
+        ],
+      ),
+    );
+    if (saved != true) return;
+    final code = codeCtrl.text.trim().toUpperCase();
+    final percent = double.tryParse(percentCtrl.text.replaceAll(',', '.'));
+    if (code.isEmpty || percent == null || percent <= 0 || percent > 100) return;
+    await service.save(Coupon(code: code, percent: percent, active: true));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(context, 'coupon_saved'))),
+      );
+    }
+  }
+}
+
 class _OrdersTab extends StatelessWidget {
   const _OrdersTab();
 
@@ -928,11 +1330,49 @@ class _OrdersTab extends StatelessWidget {
     'annulée',
   ];
 
+  Future<void> _exportOrders(
+      BuildContext context, List<Order> orders) async {
+    try {
+      await OrderPdfService().shareOrders(
+        orders,
+        languageCode: Localizations.localeOf(context).languageCode,
+      );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr(context, 'pdf_error'))),
+        );
+      }
+    }
+  }
+
+  Future<void> _exportOrder(BuildContext context, Order order) async {
+    try {
+      await OrderPdfService().shareOrder(
+        order,
+        languageCode: Localizations.localeOf(context).languageCode,
+      );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr(context, 'pdf_error'))),
+        );
+      }
+    }
+  }
+
+  String _formatDate(BuildContext context, DateTime? date) {
+    if (date == null) return tr(context, 'date_pending');
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(date.day)}/${two(date.month)}/${date.year} '
+        '${two(date.hour)}:${two(date.minute)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final service = OrdersService();
     return StreamBuilder<List<Order>>(
-      stream: OrdersService().allOrders(),
+      stream: service.allOrders(),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -944,83 +1384,332 @@ class _OrdersTab extends StatelessWidget {
         if (orders.isEmpty) {
           return Center(child: Text(tr(context, 'no_orders_admin')));
         }
-        return ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: orders.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 12),
-          itemBuilder: (context, i) {
-            final order = orders[i];
-            final shortId = order.id.length > 8
-                ? order.id.substring(0, 8).toUpperCase()
-                : order.id.toUpperCase();
-            final statuses = {..._statuses, order.status}.toList();
-            return Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            tr(context, 'order_prefix').replaceAll('{id}', shortId),
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                        Text(
-                          '${order.total.toStringAsFixed(2)} MAD',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      tr(context, 'client_label').replaceAll('{name}',
-                          order.userName.isEmpty ? order.userId : order.userName),
-                    ),
-                    if (order.phone.isNotEmpty)
-                      Text('${tr(context, 'phone')}: ${order.phone}'),
-                    if (order.address.isNotEmpty)
-                      Text(
-                          '${tr(context, 'delivery_info')}: ${order.address}${order.city.isEmpty ? '' : ', ${order.city}'}'),
-                    if (order.paymentMethod.isNotEmpty)
-                      Text(
-                          '${tr(context, 'payment_label')}: ${order.paymentMethod}'),
-                    const SizedBox(height: 8),
-                    for (final item in order.items)
-                      Text(
-                        '${item.quantity} × ${item.name}',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: statuses.contains(order.status)
-                          ? order.status
-                          : statuses.first,
-                      decoration: InputDecoration(labelText: tr(context, 'status_field')),
-                      items: [
-                        for (final s in statuses)
-                          DropdownMenuItem(value: s, child: Text(s)),
-                      ],
-                      onChanged: (v) {
-                        if (v != null && v != order.status) {
-                          service.updateStatus(order.id, v);
-                        }
-                      },
-                    ),
-                  ],
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => _exportOrders(context, orders),
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                  label: Text(tr(context, 'export_pdf')),
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 42)),
                 ),
               ),
-            );
-          },
+            ),
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 130),
+                itemCount: orders.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (context, i) {
+                  final order = orders[i];
+                  final shortId = order.id.length > 8
+                      ? order.id.substring(0, 8).toUpperCase()
+                      : order.id.toUpperCase();
+                  final statuses = {..._statuses, order.status}.toList();
+                  final subtotal = order.items.fold<double>(
+                      0, (totalValue, item) => totalValue + item.subtotal);
+                  final itemCount = order.items.fold<int>(
+                      0, (totalValue, item) => totalValue + item.quantity);
+                  return Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  tr(context, 'order_prefix')
+                                      .replaceAll('{id}', shortId),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              Text(
+                                '${order.total.toStringAsFixed(2)} MAD',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color:
+                                      Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Icon(Icons.schedule_rounded,
+                                  size: 14,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(
+                                  '${tr(context, 'order_date')}: ${_formatDate(context, order.createdAt)}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            tr(context, 'client_label').replaceAll(
+                                '{name}',
+                                order.userName.isEmpty
+                                    ? order.userId
+                                    : order.userName),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            '${tr(context, 'customer_id')}: ${order.userId}',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          ),
+                          if (order.phone.isNotEmpty)
+                            Text('${tr(context, 'phone')}: ${order.phone}'),
+                          if (order.address.isNotEmpty)
+                            Text(
+                                '${tr(context, 'delivery_info')}: ${order.address}${order.city.isEmpty ? '' : ', ${order.city}'}'),
+                          if (order.paymentMethod.isNotEmpty)
+                            Text(
+                                '${tr(context, 'payment_label')}: ${order.paymentMethod}'),
+                          const SizedBox(height: 4),
+                          Text(
+                            tr(context, 'items_count')
+                                .replaceAll('{count}', '$itemCount'),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          ),
+                          const Divider(height: 20),
+                          for (final item in order.items)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 5),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${item.quantity} × ${item.name}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '${item.subtotal.toStringAsFixed(2)} MAD',
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          const SizedBox(height: 6),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              '${tr(context, 'subtotal')}: ${subtotal.toStringAsFixed(2)} MAD',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                          ),
+                          if (order.discount > 0)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                '${tr(context, 'discount')} (${order.promoCode}): -${order.discount.toStringAsFixed(2)} MAD',
+                                style: const TextStyle(
+                                    fontSize: 11, color: Color(0xFF10B981)),
+                              ),
+                            ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              '${tr(context, 'shipping')}: ${order.shipping == 0 ? tr(context, 'ship_free') : '${order.shipping.toStringAsFixed(2)} MAD'}',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<String>(
+                            initialValue: statuses.contains(order.status)
+                                ? order.status
+                                : statuses.first,
+                            decoration: InputDecoration(
+                                labelText: tr(context, 'status_field')),
+                            items: [
+                              for (final status in statuses)
+                                DropdownMenuItem(
+                                    value: status, child: Text(status)),
+                            ],
+                            onChanged: (value) {
+                              if (value != null && value != order.status) {
+                                service.updateStatus(order.id, value);
+                              }
+                            },
+                          ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: () => _exportOrder(context, order),
+                              icon: const Icon(
+                                  Icons.picture_as_pdf_outlined,
+                                  size: 17),
+                              label: Text(tr(context, 'download_receipt')),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         );
       },
+    );
+  }
+}
+
+class _NotificationsTab extends StatefulWidget {
+  const _NotificationsTab();
+
+  @override
+  State<_NotificationsTab> createState() => _NotificationsTabState();
+}
+
+class _NotificationsTabState extends State<_NotificationsTab> {
+  final _titleCtrl = TextEditingController();
+  final _bodyCtrl = TextEditingController();
+  final _service = NotificationsService();
+  String _type = 'discount';
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _bodyCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_titleCtrl.text.trim().isEmpty || _bodyCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(context, 'announcement_required'))),
+      );
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      await _service.publishAnnouncement(
+        title: _titleCtrl.text,
+        body: _bodyCtrl.text,
+        type: _type,
+      );
+      _titleCtrl.clear();
+      _bodyCtrl.clear();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr(context, 'announcement_sent'))),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr(context, 'announcement_error'))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 120),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: primaryColor.withValues(alpha: .07),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: primaryColor.withValues(alpha: .16)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.campaign_outlined, color: primaryColor),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tr(context, 'announcement_hint'),
+                  style: TextStyle(fontSize: 12, height: 1.4, color: palette.muted),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        DropdownButtonFormField<String>(
+          initialValue: _type,
+          decoration: InputDecoration(labelText: tr(context, 'notification_type')),
+          items: [
+            for (final type in const ['discount', 'store', 'system'])
+              DropdownMenuItem(
+                value: type,
+                child: Text(tr(context, 'notify_$type')),
+              ),
+          ],
+          onChanged: (value) => setState(() => _type = value ?? 'discount'),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _titleCtrl,
+          maxLength: 70,
+          decoration: InputDecoration(labelText: tr(context, 'notification_title')),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _bodyCtrl,
+          maxLines: 4,
+          maxLength: 240,
+          decoration: InputDecoration(labelText: tr(context, 'notification_message')),
+        ),
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          onPressed: _sending ? null : _send,
+          icon: _sending
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.send_outlined, size: 18),
+          label: Text(tr(context, 'send_notification')),
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+        ),
+      ],
     );
   }
 }

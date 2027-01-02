@@ -15,6 +15,7 @@ class Order {
   final String paymentMethod;
   final String promoCode;
   final double discount;
+  final double shipping;
   final DateTime? createdAt;
 
   const Order({
@@ -30,6 +31,7 @@ class Order {
     this.paymentMethod = '',
     this.promoCode = '',
     this.discount = 0,
+    this.shipping = 0,
     required this.createdAt,
   });
 
@@ -51,6 +53,7 @@ class Order {
       paymentMethod: (data['paymentMethod'] ?? '') as String,
       promoCode: (data['promoCode'] ?? '') as String,
       discount: (data['discount'] as num?)?.toDouble() ?? 0,
+      shipping: (data['shipping'] as num?)?.toDouble() ?? 0,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
     );
   }

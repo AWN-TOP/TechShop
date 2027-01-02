@@ -6,6 +6,7 @@ import '../../core/app_strings.dart';
 import '../../core/constants.dart';
 import '../../features/catalog/category_constants.dart';
 import '../../features/catalog/models/category.dart';
+import 'press_scale.dart';
 import 'settings_sheet.dart';
 
 /// Menu hamburger : catégories à sélection multiple + accès aux paramètres.
@@ -41,14 +42,19 @@ Future<void> showAppMenuSheet(
           return SafeArea(
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(ctx).size.height * 0.8),
+                maxHeight: MediaQuery.of(ctx).size.height * 0.8,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
-                        defaultPadding, 0, defaultPadding, defaultPadding / 2),
+                      defaultPadding,
+                      0,
+                      defaultPadding,
+                      defaultPadding / 2,
+                    ),
                     child: Row(
                       children: [
                         Text(
@@ -63,7 +69,9 @@ Future<void> showAppMenuSheet(
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 2),
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: primaryColor.withValues(alpha: 0.16),
                               borderRadius: BorderRadius.circular(20),
@@ -84,8 +92,10 @@ Future<void> showAppMenuSheet(
                             Navigator.pop(ctx);
                             showSettingsSheet(context);
                           },
-                          icon: Icon(Icons.settings_outlined,
-                              color: palette.text),
+                          icon: Icon(
+                            Icons.settings_outlined,
+                            color: palette.text,
+                          ),
                           tooltip: tr(ctx, 'settings'),
                         ),
                       ],
@@ -94,7 +104,9 @@ Future<void> showAppMenuSheet(
                   Flexible(
                     child: ListView(
                       shrinkWrap: true,
-                      padding: const EdgeInsets.only(bottom: defaultPadding / 2),
+                      padding: const EdgeInsets.only(
+                        bottom: defaultPadding / 2,
+                      ),
                       children: [
                         _MenuTile(
                           icon: Icons.apps_outlined,
@@ -114,13 +126,18 @@ Future<void> showAppMenuSheet(
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
-                        defaultPadding, 4, defaultPadding, 4),
+                      defaultPadding,
+                      4,
+                      defaultPadding,
+                      4,
+                    ),
                     child: SizedBox(
                       width: double.infinity,
                       child: FilledButton(
                         onPressed: () => Navigator.pop(ctx),
                         style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 42)),
+                          minimumSize: const Size(0, 42),
+                        ),
                         child: Text(
                           selection.isEmpty
                               ? tr(ctx, 'show_results')
@@ -132,17 +149,24 @@ Future<void> showAppMenuSheet(
                   const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: defaultPadding / 2),
+                      horizontal: defaultPadding / 2,
+                    ),
                     child: ListTile(
                       shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(defaultBorderRadius)),
-                      leading: Icon(Icons.chat_bubble_outline,
-                          color: palette.text),
+                        borderRadius: BorderRadius.circular(
+                          defaultBorderRadius,
+                        ),
+                      ),
+                      leading: Icon(
+                        Icons.chat_bubble_outline,
+                        color: palette.text,
+                      ),
                       title: Text(
                         tr(ctx, 'contact'),
                         style: TextStyle(
-                            fontWeight: FontWeight.w600, color: palette.text),
+                          fontWeight: FontWeight.w600,
+                          color: palette.text,
+                        ),
                       ),
                       trailing: Icon(Icons.chevron_right, color: palette.faint),
                       onTap: () {
@@ -155,14 +179,20 @@ Future<void> showAppMenuSheet(
                     padding: const EdgeInsets.all(defaultPadding / 2),
                     child: ListTile(
                       shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(defaultBorderRadius)),
-                      leading: Icon(Icons.settings_outlined,
-                          color: palette.text),
+                        borderRadius: BorderRadius.circular(
+                          defaultBorderRadius,
+                        ),
+                      ),
+                      leading: Icon(
+                        Icons.settings_outlined,
+                        color: palette.text,
+                      ),
                       title: Text(
                         tr(ctx, 'settings'),
                         style: TextStyle(
-                            fontWeight: FontWeight.w600, color: palette.text),
+                          fontWeight: FontWeight.w600,
+                          color: palette.text,
+                        ),
                       ),
                       trailing: Icon(Icons.chevron_right, color: palette.faint),
                       onTap: () {
@@ -197,24 +227,33 @@ class _MenuTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return ListTile(
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(defaultBorderRadius)),
-      leading: Icon(icon,
-          color: selected ? primaryColor : palette.muted, size: 22),
-      title: Text(
-        label,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected ? primaryColor : palette.text,
+    return HoverLift(
+      child: ListTile(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(defaultBorderRadius),
         ),
+        leading: Icon(
+          icon,
+          color: selected ? primaryColor : palette.muted,
+          size: 22,
+        ),
+        title: Text(
+          label,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? primaryColor : palette.text,
+          ),
+        ),
+        trailing: selected
+            ? const Icon(Icons.check_circle, color: primaryColor, size: 20)
+            : Icon(
+                Icons.radio_button_unchecked,
+                color: palette.faint,
+                size: 20,
+              ),
+        onTap: onTap,
       ),
-      trailing: selected
-          ? const Icon(Icons.check_circle, color: primaryColor, size: 20)
-          : Icon(Icons.radio_button_unchecked,
-              color: palette.faint, size: 20),
-      onTap: onTap,
     );
   }
 }

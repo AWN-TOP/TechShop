@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import '../catalog/coupon_service.dart';
 import '../catalog/models/product.dart';
 
 class CartItem {
@@ -54,9 +55,12 @@ class CartProvider extends ChangeNotifier {
 
   static const String promoAwn10 = 'AWN10';
   static const double promoAwn10Rate = 0.10;
+  static const double shippingFee = 40;
+  static const double freeShippingThreshold = 500;
 
   List<CartItem> _items = [];
   String? _promoCode;
+  double _promoRate = 0;
   String? _uid;
   StreamSubscription<User?>? _authSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _cartSub;
@@ -86,23 +90,35 @@ class CartProvider extends ChangeNotifier {
   double get total => _items.fold(0, (acc, item) => acc + item.subtotal);
   bool get isEmpty => _items.isEmpty;
   String? get promoCode => _promoCode;
-  bool get hasPromo => _promoCode == promoAwn10;
-  double get discount => hasPromo ? total * promoAwn10Rate : 0;
-  double get grandTotal => total - discount;
+  bool get hasPromo => _promoCode != null && _promoRate > 0;
+  double get discount => hasPromo ? total * _promoRate : 0;
+  double get shipping => _items.isEmpty || total >= freeShippingThreshold
+      ? 0
+      : shippingFee;
+  double get remainingForFreeShipping =>
+      (freeShippingThreshold - total).clamp(0, freeShippingThreshold);
+  double get grandTotal => total - discount + shipping;
 
-  bool applyPromo(String code) {
+  Future<bool> applyPromo(String code) async {
     final normalized = code.trim().toUpperCase();
-    if (normalized == promoAwn10) {
-      _promoCode = normalized;
-      notifyListeners();
-      return true;
-    }
-    return false;
+    if (normalized.isEmpty) return false;
+    double? rate;
+    try {
+      final coupon = await CouponsService().findActive(normalized);
+      if (coupon != null) rate = coupon.percent / 100;
+    } catch (_) {}
+    rate ??= normalized == promoAwn10 ? promoAwn10Rate : null;
+    if (rate == null) return false;
+    _promoCode = normalized;
+    _promoRate = rate;
+    notifyListeners();
+    return true;
   }
 
   void clearPromo() {
     if (_promoCode == null) return;
     _promoCode = null;
+    _promoRate = 0;
     notifyListeners();
   }
 
@@ -146,6 +162,7 @@ class CartProvider extends ChangeNotifier {
 
   Future<void> clear() async {
     _promoCode = null;
+    _promoRate = 0;
     notifyListeners();
     await _save([]);
   }

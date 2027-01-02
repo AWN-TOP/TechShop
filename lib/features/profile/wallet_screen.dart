@@ -189,7 +189,10 @@ class _WalletScreenState extends State<WalletScreen> {
                                 width: 36,
                                 height: 36,
                                 decoration: BoxDecoration(
-                                  color: successColor.withValues(alpha: 0.14),
+                                  color: (tx.amount >= 0
+                                          ? successColor
+                                          : errorColor)
+                                      .withValues(alpha: 0.14),
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(Icons.add_rounded,
@@ -204,7 +207,10 @@ class _WalletScreenState extends State<WalletScreen> {
                                       tx.label == 'topup'
                                           ? tr(context,
                                               'wallet_transaction_topup')
-                                          : tx.label,
+                                          : tx.label == 'order'
+                                              ? tr(context,
+                                                  'wallet_debit_order')
+                                              : tx.label,
                                       style: const TextStyle(
                                           fontWeight: FontWeight.w600,
                                           fontSize: 13),
@@ -220,9 +226,11 @@ class _WalletScreenState extends State<WalletScreen> {
                                 ),
                               ),
                               Text(
-                                '+${tx.amount.toStringAsFixed(2)} MAD',
-                                style: const TextStyle(
-                                    color: successColor,
+                                '${tx.amount >= 0 ? '+' : ''}${tx.amount.toStringAsFixed(2)} MAD',
+                                style: TextStyle(
+                                    color: tx.amount >= 0
+                                        ? successColor
+                                        : errorColor,
                                     fontWeight: FontWeight.w700),
                               ),
                             ],

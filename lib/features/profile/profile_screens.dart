@@ -58,8 +58,8 @@ class PreferencesScreen extends StatelessWidget {
           ),
           const SizedBox(height: defaultPadding * 1.5),
           Card(
-            child: SwitchListTile(
-              secondary: Icon(Icons.notifications_active_outlined,
+            child: ListTile(
+              leading: Icon(Icons.notifications_active_outlined,
                   color: palette.text),
               title: Text(
                 tr(context, 'notifications'),
@@ -69,8 +69,8 @@ class PreferencesScreen extends StatelessWidget {
                 tr(context, 'notifications_desc'),
                 style: TextStyle(fontSize: 12, color: palette.muted),
               ),
-              value: settings.notificationsEnabled,
-              onChanged: settings.setNotificationsEnabled,
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => context.push('/profile/notifications'),
             ),
           ),
           const SizedBox(height: defaultPadding / 2),

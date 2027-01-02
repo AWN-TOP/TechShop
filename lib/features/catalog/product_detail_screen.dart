@@ -6,10 +6,13 @@ import '../../core/app_palette.dart';
 import '../../core/app_strings.dart';
 import '../../core/constants.dart';
 import '../../shared/widgets/network_image_with_loader.dart';
+import '../../shared/widgets/press_scale.dart';
 import '../auth/auth_provider.dart';
 import '../cart/cart_provider.dart';
+import '../wishlist/wishlist_provider.dart';
 import 'catalog_service.dart';
 import 'models/product.dart';
+import 'recently_viewed_store.dart';
 import 'reviews_service.dart';
 
 class ProductDetailScreen extends StatefulWidget {
@@ -35,6 +38,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   void initState() {
     super.initState();
     _reviewsStream = _reviewsService.reviewsStream(widget.product.id);
+    RecentlyViewedStore.add(widget.product.id);
   }
 
   @override
@@ -49,9 +53,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final user = auth.user;
     if (user == null) return;
     if (_rating == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr(context, 'rating_required'))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tr(context, 'rating_required'))));
       return;
     }
     setState(() => _submittingReview = true);
@@ -69,16 +73,53 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         _rating = 0;
         _submittingReview = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr(context, 'review_added'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr(context, 'review_added'))));
     } catch (_) {
       if (!mounted) return;
       setState(() => _submittingReview = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr(context, 'review_error'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr(context, 'review_error'))));
     }
+  }
+
+  void _openImage(List<String> images, int index) {
+    if (images.isEmpty) return;
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (ctx) => Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: InteractiveViewer(
+                minScale: 1,
+                maxScale: 4,
+                child: Center(
+                  child: NetworkImageWithLoader(
+                    images[index.clamp(0, images.length - 1)],
+                    fit: BoxFit.contain,
+                    radius: 0,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 40,
+              right: 16,
+              child: CircleAvatar(
+                backgroundColor: Colors.black54,
+                child: IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _prefillReview(String userId, List<ProductReview> reviews) {
@@ -101,6 +142,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final palette = context.palette;
     final outOfStock = product.stock <= 0;
     final auth = context.watch<AuthProvider>();
+    final wishlist = context.watch<WishlistProvider>();
+    final isFavorite = wishlist.contains(product.id);
     final images = product.galleryImages;
 
     return Scaffold(
@@ -120,6 +163,25 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 ),
               ),
             ),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: CircleAvatar(
+                  backgroundColor: palette.card,
+                  child: IconButton(
+                    tooltip: tr(context, 'favorites'),
+                    icon: Icon(
+                      isFavorite
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      color: isFavorite ? errorColor : palette.text,
+                      size: 21,
+                    ),
+                    onPressed: () => wishlist.toggle(product.id),
+                  ),
+                ),
+              ),
+            ],
             flexibleSpace: FlexibleSpaceBar(
               background: Padding(
                 padding: const EdgeInsets.all(defaultPadding),
@@ -131,10 +193,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             decoration: BoxDecoration(
                               color: palette.fieldBg,
                               borderRadius: BorderRadius.circular(
-                                  defaultBorderRadius),
+                                defaultBorderRadius,
+                              ),
                             ),
-                            child: Icon(Icons.image_outlined,
-                                color: palette.faint, size: 48),
+                            child: Icon(
+                              Icons.image_outlined,
+                              color: palette.faint,
+                              size: 48,
+                            ),
                           )
                         : Stack(
                             children: [
@@ -142,10 +208,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 controller: _pageCtrl,
                                 itemCount: images.length,
                                 onPageChanged: (i) => setState(() => _page = i),
-                                itemBuilder: (context, i) =>
-                                    NetworkImageWithLoader(
-                                  images[i],
-                                  radius: defaultBorderRadius,
+                                itemBuilder: (context, i) => GestureDetector(
+                                  onTap: () => _openImage(images, i),
+                                  child: NetworkImageWithLoader(
+                                    images[i],
+                                    radius: defaultBorderRadius,
+                                  ),
                                 ),
                               ),
                               if (images.length > 1)
@@ -159,17 +227,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                       for (var i = 0; i < images.length; i++)
                                         AnimatedContainer(
                                           duration: const Duration(
-                                              milliseconds: 200),
+                                            milliseconds: 200,
+                                          ),
                                           margin: const EdgeInsets.symmetric(
-                                              horizontal: 3),
+                                            horizontal: 3,
+                                          ),
                                           width: i == _page ? 18 : 6,
                                           height: 6,
                                           decoration: BoxDecoration(
                                             color: i == _page
                                                 ? Colors.white
                                                 : Colors.white54,
-                                            borderRadius:
-                                                BorderRadius.circular(4),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
                                           ),
                                         ),
                                     ],
@@ -190,9 +261,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 children: [
                   Text(
                     product.name,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleLarge
+                    style: Theme.of(context).textTheme.titleLarge
                         ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: defaultPadding / 2),
@@ -221,48 +290,70 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       const Spacer(),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: outOfStock
                               ? errorColor.withValues(alpha: 0.12)
-                              : successColor.withValues(alpha: 0.12),
+                              : (product.stock <= 3
+                                    ? warningColor.withValues(alpha: 0.12)
+                                    : successColor.withValues(alpha: 0.12)),
                           borderRadius: BorderRadius.circular(30),
                         ),
                         child: Text(
                           outOfStock
                               ? tr(context, 'out_of_stock')
-                              : tr(context, 'in_stock')
-                                  .replaceAll('{count}', '${product.stock}'),
+                              : product.stock <= 3
+                              ? '${tr(context, 'low_stock')} • ${product.stock}'
+                              : tr(
+                                  context,
+                                  'in_stock',
+                                ).replaceAll('{count}', '${product.stock}'),
                           style: TextStyle(
                             fontSize: 12,
-                            color: outOfStock ? errorColor : successColor,
+                            color: outOfStock
+                                ? errorColor
+                                : (product.stock <= 3
+                                      ? warningColor
+                                      : successColor),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: defaultPadding),
+                  const SizedBox(height: defaultPadding * 1.5),
+                  Text(
+                    tr(context, 'product_details'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: defaultPadding / 2),
                   Text(
                     product.description.isEmpty
                         ? tr(context, 'description_none')
                         : product.description,
-                    style:
-                        TextStyle(height: 1.5, color: palette.muted),
+                    style: TextStyle(height: 1.5, color: palette.muted),
                   ),
                   if (product.specs.isNotEmpty) ...[
                     const SizedBox(height: defaultPadding * 1.5),
                     Text(
                       tr(context, 'specs'),
                       style: const TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 15),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
                     ),
                     const SizedBox(height: defaultPadding / 2),
                     Container(
                       decoration: BoxDecoration(
                         color: palette.card,
-                        borderRadius:
-                            BorderRadius.circular(defaultBorderRadius),
+                        borderRadius: BorderRadius.circular(
+                          defaultBorderRadius,
+                        ),
                         border: Border.all(color: palette.border),
                       ),
                       child: Column(
@@ -270,7 +361,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           for (final entry in product.specs.entries)
                             Padding(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: defaultPadding, vertical: 10),
+                                horizontal: defaultPadding,
+                                vertical: 10,
+                              ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -279,7 +372,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                     child: Text(
                                       entry.key,
                                       style: TextStyle(
-                                          color: palette.muted, fontSize: 12.5),
+                                        color: palette.muted,
+                                        fontSize: 12.5,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -289,9 +384,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                       entry.value,
                                       textAlign: TextAlign.end,
                                       style: TextStyle(
-                                          color: palette.text,
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w600),
+                                        color: palette.text,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -301,71 +397,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: defaultPadding * 1.5),
-                  Row(
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          border: Border.all(color: palette.border),
-                          borderRadius:
-                              BorderRadius.circular(defaultBorderRadius),
-                        ),
-                        child: Row(
-                          children: [
-                            IconButton(
-                              onPressed: _quantity > 1
-                                  ? () => setState(() => _quantity--)
-                                  : null,
-                              icon: const Icon(Icons.remove, size: 20),
-                            ),
-                            Text(
-                              '$_quantity',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w600),
-                            ),
-                            IconButton(
-                              onPressed: !outOfStock &&
-                                      _quantity < product.stock
-                                  ? () => setState(() => _quantity++)
-                                  : null,
-                              icon: const Icon(Icons.add, size: 20),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: defaultPadding),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: outOfStock
-                              ? null
-                              : () {
-                                  context
-                                      .read<CartProvider>()
-                                      .addProduct(product,
-                                          quantity: _quantity);
-                                  ScaffoldMessenger.of(context)
-                                      .showSnackBar(
-                                    SnackBar(
-                                      content: Text(tr(
-                                              context,
-                                              'added_qty_to_cart')
-                                          .replaceAll(
-                                              '{qty}', '$_quantity')
-                                          .replaceAll(
-                                              '{name}', product.name)),
-                                    ),
-                                  );
-                                  Navigator.of(context).pop();
-                                },
-                          icon: const Icon(Icons.shopping_bag_outlined,
-                              size: 20),
-                          label: Text(outOfStock
-                              ? tr(context, 'unavailable')
-                              : tr(context, 'add_to_cart')),
-                        ),
-                      ),
-                    ],
-                  ),
                   const SizedBox(height: defaultPadding * 2),
                   _SimilarProducts(product: product),
                   const SizedBox(height: defaultPadding * 2),
@@ -376,7 +407,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       final average = reviews.isEmpty
                           ? 0.0
                           : reviews.fold<double>(0, (a, r) => a + r.rating) /
-                              reviews.length;
+                                reviews.length;
                       final user = auth.user;
                       if (user != null) _prefillReview(user.uid, reviews);
                       return Column(
@@ -387,19 +418,24 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                               Text(
                                 tr(context, 'reviews'),
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 15),
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                ),
                               ),
                               const Spacer(),
                               if (reviews.isNotEmpty) ...[
-                                const Icon(Icons.star_rounded,
-                                    size: 18, color: Color(0xFFF5B301)),
+                                const Icon(
+                                  Icons.star_rounded,
+                                  size: 18,
+                                  color: Color(0xFFF5B301),
+                                ),
                                 const SizedBox(width: 4),
                                 Text(
                                   '${average.toStringAsFixed(1)} (${reviews.length})',
                                   style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13),
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
                                 ),
                               ],
                             ],
@@ -409,38 +445,42 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             const Padding(
                               padding: EdgeInsets.all(defaultPadding),
                               child: Center(
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2)),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
                             )
                           else if (reviews.isEmpty)
                             Text(
                               tr(context, 'no_reviews'),
                               style: TextStyle(
-                                  color: palette.muted, fontSize: 12.5),
+                                color: palette.muted,
+                                fontSize: 12.5,
+                              ),
                             )
                           else
                             for (final review in reviews)
                               Container(
-                                margin:
-                                    const EdgeInsets.only(bottom: 8),
+                                margin: const EdgeInsets.only(bottom: 8),
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
                                   color: palette.card,
                                   borderRadius: BorderRadius.circular(
-                                      defaultBorderRadius),
+                                    defaultBorderRadius,
+                                  ),
                                   border: Border.all(color: palette.border),
                                 ),
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
                                       children: [
                                         Text(
                                           review.userName,
                                           style: const TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 12.5),
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 12.5,
+                                          ),
                                         ),
                                         const SizedBox(width: 8),
                                         Row(
@@ -449,8 +489,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                               Icon(
                                                 i <= review.rating.round()
                                                     ? Icons.star_rounded
-                                                    : Icons
-                                                        .star_border_rounded,
+                                                    : Icons.star_border_rounded,
                                                 size: 13,
                                                 color: const Color(0xFFF5B301),
                                               ),
@@ -463,9 +502,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                       Text(
                                         review.comment,
                                         style: TextStyle(
-                                            color: palette.muted,
-                                            fontSize: 12.5,
-                                            height: 1.4),
+                                          color: palette.muted,
+                                          fontSize: 12.5,
+                                          height: 1.4,
+                                        ),
                                       ),
                                     ],
                                   ],
@@ -475,13 +515,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           Text(
                             tr(context, 'write_review'),
                             style: const TextStyle(
-                                fontWeight: FontWeight.w700, fontSize: 14),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Text(
                             tr(context, 'your_rating'),
                             style: TextStyle(
-                                color: palette.muted, fontSize: 12),
+                              color: palette.muted,
+                              fontSize: 12,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Row(
@@ -490,9 +534,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 IconButton(
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(
-                                      minWidth: 36, minHeight: 36),
-                                  onPressed: () =>
-                                      setState(() => _rating = i),
+                                    minWidth: 36,
+                                    minHeight: 36,
+                                  ),
+                                  onPressed: () => setState(() => _rating = i),
                                   icon: Icon(
                                     i <= _rating
                                         ? Icons.star_rounded
@@ -523,8 +568,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                       width: 18,
                                       height: 18,
                                       child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white),
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
                                     )
                                   : Text(tr(context, 'submit_review')),
                             ),
@@ -538,6 +584,91 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
           ),
         ],
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: palette.card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: palette.border),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .08),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: palette.border),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: _quantity > 1
+                          ? () => setState(() => _quantity--)
+                          : null,
+                      icon: const Icon(Icons.remove, size: 19),
+                    ),
+                    Text(
+                      '$_quantity',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    IconButton(
+                      onPressed: !outOfStock && _quantity < product.stock
+                          ? () => setState(() => _quantity++)
+                          : null,
+                      icon: const Icon(Icons.add, size: 19),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: HoverLift(
+                  hoverScale: 1.015,
+                  pressedScale: 0.985,
+                  child: ElevatedButton.icon(
+                    onPressed: outOfStock
+                        ? null
+                        : () {
+                            context.read<CartProvider>().addProduct(
+                              product,
+                              quantity: _quantity,
+                            );
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  tr(context, 'added_qty_to_cart')
+                                      .replaceAll('{qty}', '$_quantity')
+                                      .replaceAll('{name}', product.name),
+                                ),
+                              ),
+                            );
+                            Navigator.of(context).pop();
+                          },
+                    icon: const Icon(Icons.shopping_bag_outlined, size: 20),
+                    label: Text(
+                      outOfStock
+                          ? tr(context, 'unavailable')
+                          : tr(context, 'add_to_cart'),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(0, 50),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -555,8 +686,9 @@ class _SimilarProducts extends StatelessWidget {
       stream: service.productsStream(),
       builder: (context, snap) {
         final similar = (snap.data ?? [])
-            .where((p) =>
-                p.id != product.id && p.categoryId == product.categoryId)
+            .where(
+              (p) => p.id != product.id && p.categoryId == product.categoryId,
+            )
             .take(8)
             .toList();
         if (similar.isEmpty) return const SizedBox.shrink();
@@ -565,8 +697,7 @@ class _SimilarProducts extends StatelessWidget {
           children: [
             Text(
               tr(context, 'similar_products'),
-              style: const TextStyle(
-                  fontWeight: FontWeight.w700, fontSize: 15),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
             const SizedBox(height: defaultPadding / 2),
             SizedBox(
@@ -577,16 +708,16 @@ class _SimilarProducts extends StatelessWidget {
                 itemBuilder: (context, i) {
                   final p = similar[i];
                   return GestureDetector(
-                    onTap: () => context.push('/product/${p.id}',
-                        extra: p),
+                    onTap: () => context.push('/product/${p.id}', extra: p),
                     child: Container(
                       width: 132,
                       margin: const EdgeInsets.only(right: 10),
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                         color: palette.card,
-                        borderRadius:
-                            BorderRadius.circular(defaultBorderRadius),
+                        borderRadius: BorderRadius.circular(
+                          defaultBorderRadius,
+                        ),
                         border: Border.all(color: palette.border),
                       ),
                       child: Column(
@@ -605,17 +736,19 @@ class _SimilarProducts extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                color: palette.text,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600),
+                              color: palette.text,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '${p.price.toStringAsFixed(0)} MAD',
                             style: TextStyle(
-                                color: palette.price,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700),
+                              color: palette.price,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ],
                       ),

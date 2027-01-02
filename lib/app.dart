@@ -10,8 +10,12 @@ import 'features/auth/register_screen.dart';
 import 'features/catalog/models/product.dart';
 import 'features/catalog/product_detail_screen.dart';
 import 'features/checkout/checkout_screen.dart';
+import 'features/notifications/notification_settings_screen.dart';
+import 'features/notifications/notifications_screen.dart';
+import 'features/notifications/push_notification_service.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/profile/addresses_screen.dart';
+import 'features/profile/profile_info_screen.dart';
 import 'features/profile/profile_screens.dart';
 import 'features/profile/returns_screen.dart';
 import 'features/profile/wallet_screen.dart';
@@ -32,7 +36,6 @@ class AWNApp extends StatefulWidget {
 class _AWNAppState extends State<AWNApp> {
   GoRouter? _router;
 
-
   Page<void> _fadePage(GoRouterState state, Widget child) {
     return CustomTransitionPage<void>(
       key: state.pageKey,
@@ -40,16 +43,21 @@ class _AWNAppState extends State<AWNApp> {
       transitionDuration: const Duration(milliseconds: 300),
       reverseTransitionDuration: const Duration(milliseconds: 240),
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final curved =
-            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
         return FadeTransition(
           opacity: curved,
           child: SlideTransition(
             position: Tween<Offset>(
-              begin: const Offset(0, 0.05),
+              begin: const Offset(0.035, 0.015),
               end: Offset.zero,
             ).animate(curved),
-            child: child,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.992, end: 1).animate(curved),
+              child: child,
+            ),
           ),
         );
       },
@@ -82,10 +90,7 @@ class _AWNAppState extends State<AWNApp> {
         ),
         GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
         GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
-        GoRoute(
-          path: '/catalog',
-          builder: (_, _) => const HomeShell(index: 0),
-        ),
+        GoRoute(path: '/catalog', builder: (_, _) => const HomeShell(index: 0)),
         GoRoute(
           path: '/product/:id',
           pageBuilder: (context, state) {
@@ -101,14 +106,8 @@ class _AWNAppState extends State<AWNApp> {
             return _fadePage(state, ProductDetailScreen(product: product));
           },
         ),
-        GoRoute(
-          path: '/cart',
-          builder: (_, _) => const HomeShell(index: 1),
-        ),
-        GoRoute(
-          path: '/orders',
-          builder: (_, _) => const HomeShell(index: 2),
-        ),
+        GoRoute(path: '/cart', builder: (_, _) => const HomeShell(index: 1)),
+        GoRoute(path: '/orders', builder: (_, _) => const HomeShell(index: 2)),
         GoRoute(
           path: '/checkout',
           pageBuilder: (context, state) =>
@@ -119,9 +118,11 @@ class _AWNAppState extends State<AWNApp> {
           pageBuilder: (context, state) =>
               _fadePage(state, const WishlistScreen()),
         ),
+        GoRoute(path: '/profile', builder: (_, _) => const HomeShell(index: 3)),
         GoRoute(
-          path: '/profile',
-          builder: (_, _) => const HomeShell(index: 3),
+          path: '/profile/info',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const ProfileInfoScreen()),
         ),
         GoRoute(
           path: '/services',
@@ -159,6 +160,16 @@ class _AWNAppState extends State<AWNApp> {
               _fadePage(state, const ReturnsScreen()),
         ),
         GoRoute(
+          path: '/notifications',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const NotificationsScreen()),
+        ),
+        GoRoute(
+          path: '/profile/notifications',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const NotificationSettingsScreen()),
+        ),
+        GoRoute(
           path: '/profile/preferences',
           pageBuilder: (context, state) =>
               _fadePage(state, const PreferencesScreen()),
@@ -175,18 +186,13 @@ class _AWNAppState extends State<AWNApp> {
         ),
         GoRoute(
           path: '/profile/help',
-          pageBuilder: (context, state) =>
-              _fadePage(state, const HelpScreen()),
+          pageBuilder: (context, state) => _fadePage(state, const HelpScreen()),
         ),
         GoRoute(
           path: '/profile/faq',
-          pageBuilder: (context, state) =>
-              _fadePage(state, const FaqScreen()),
+          pageBuilder: (context, state) => _fadePage(state, const FaqScreen()),
         ),
-        GoRoute(
-          path: '/admin',
-          builder: (_, _) => const HomeShell(index: 4),
-        ),
+        GoRoute(path: '/admin', builder: (_, _) => const HomeShell(index: 4)),
       ],
     );
   }
@@ -195,6 +201,7 @@ class _AWNAppState extends State<AWNApp> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final settings = context.watch<SettingsProvider>();
+    context.watch<PushNotificationService>();
     _router ??= _buildRouter(auth);
     return MaterialApp.router(
       title: 'AWN',
@@ -238,9 +245,8 @@ class SetupRequiredApp extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(
                     'Configuration Firebase requise',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
                   const Text(

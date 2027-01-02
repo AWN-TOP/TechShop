@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,6 +41,32 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _errorKey = _friendlyKey(e));
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    final email = _emailCtrl.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      setState(() => _errorKey = 'email_invalid');
+      return;
+    }
+    try {
+      await context.read<AuthProvider>().sendPasswordReset(email);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(context, 'reset_email_sent'))),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      var key = 'reset_email_error';
+      if (error is FirebaseAuthException) {
+        if (error.code == 'too-many-requests') key = 'too_many_requests';
+        if (error.code == 'unauthorized-domain') key = 'auth_domain_error';
+        if (error.code == 'network-request-failed') key = 'network_error';
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(context, key))),
+      );
     }
   }
 
@@ -130,6 +157,13 @@ class _LoginScreenState extends State<LoginScreen> {
                           }
                           return null;
                         },
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton(
+                          onPressed: _loading ? null : _resetPassword,
+                          child: Text(tr(context, 'forgot_password')),
+                        ),
                       ),
                       if (_errorKey != null) ...[
                         const SizedBox(height: defaultPadding),
