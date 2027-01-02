@@ -181,7 +181,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         children: [
                           Row(
                             children: [
-                              const AwnLogo(size: 30),
+                              const AwnLogo(size: 40),
                               const Spacer(),
                               const TopControls(),
                               IconButton(

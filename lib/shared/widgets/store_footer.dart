@@ -47,7 +47,7 @@ class _StoreFooterState extends State<StoreFooter> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Marque + adresses
-          const Center(child: AwnLogo(size: 36, onDark: true)),
+          const Center(child: AwnLogo(size: 44, onDark: true)),
           const SizedBox(height: 10),
           const Center(
             child: Text(

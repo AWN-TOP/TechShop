@@ -78,7 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: defaultPadding * 2),
-                      const Center(child: AwnLogo(size: 48)),
+                      const Center(child: AwnLogo(size: 56)),
                       const SizedBox(height: defaultPadding / 2),
                       Text(
                         tr(context, 'tagline'),
