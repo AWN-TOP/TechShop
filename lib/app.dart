@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'core/settings_provider.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_provider.dart';
+import 'features/auth/complete_profile_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/register_screen.dart';
 import 'features/catalog/models/product.dart';
@@ -75,13 +76,19 @@ class _AWNAppState extends State<AWNApp> {
         final isOnboarding = location == '/onboarding';
         if (isOnboarding) return null;
         if (!loggedIn) return isAuthRoute ? null : '/login';
+        if (auth.profileLoading) return location == '/' ? null : '/';
+        if (auth.needsProfileCompletion) {
+          return location == '/complete-profile' ? null : '/complete-profile';
+        }
+        if (location == '/complete-profile') return '/catalog';
         if (isAuthRoute || location == '/') return '/catalog';
         return null;
       },
       routes: [
         GoRoute(
           path: '/',
-          redirect: (_, _) => auth.isAuthenticated ? '/catalog' : '/login',
+          builder: (_, _) =>
+              const Scaffold(body: Center(child: CircularProgressIndicator())),
         ),
         GoRoute(
           path: '/onboarding',
@@ -90,6 +97,10 @@ class _AWNAppState extends State<AWNApp> {
         ),
         GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
         GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
+        GoRoute(
+          path: '/complete-profile',
+          builder: (_, _) => const CompleteProfileScreen(),
+        ),
         GoRoute(path: '/catalog', builder: (_, _) => const HomeShell(index: 0)),
         GoRoute(
           path: '/product/:id',

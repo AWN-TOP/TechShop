@@ -15,6 +15,8 @@ class AuthProvider extends ChangeNotifier {
   String _dateOfBirth = '';
   String _gender = '';
   bool _initializing = true;
+  bool _profileLoading = false;
+  bool _profileComplete = true;
   String? _verificationErrorKey;
   StreamSubscription<User?>? _authSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _roleSub;
@@ -32,6 +34,12 @@ class AuthProvider extends ChangeNotifier {
   bool get isAdmin => _role == 'admin';
   bool get isAuthenticated => _user != null;
   bool get initializing => _initializing;
+  bool get profileLoading => _profileLoading;
+  bool get isGoogleUser =>
+      _user?.providerData.any((info) => info.providerId == 'google.com') ??
+      false;
+  bool get needsProfileCompletion =>
+      isAuthenticated && isGoogleUser && !_profileLoading && !_profileComplete;
   String? get verificationErrorKey => _verificationErrorKey;
 
   String get displayName {
@@ -52,10 +60,13 @@ class AuthProvider extends ChangeNotifier {
       _phone = '';
       _dateOfBirth = '';
       _gender = '';
+      _profileLoading = false;
+      _profileComplete = true;
       notifyListeners();
       return;
     }
 
+    _profileLoading = true;
     notifyListeners();
     _roleSub = _db.collection('users').doc(user.uid).snapshots().listen((snap) {
       final data = snap.data() ?? const <String, dynamic>{};
@@ -63,14 +74,19 @@ class AuthProvider extends ChangeNotifier {
       final phone = data['phone'] as String? ?? '';
       final dateOfBirth = data['dateOfBirth'] as String? ?? '';
       final gender = data['gender'] as String? ?? '';
+      final profileComplete = data['profileComplete'] == true;
       if (role != _role ||
           phone != _phone ||
           dateOfBirth != _dateOfBirth ||
-          gender != _gender) {
+          gender != _gender ||
+          _profileLoading ||
+          profileComplete != _profileComplete) {
         _role = role;
         _phone = phone;
         _dateOfBirth = dateOfBirth;
         _gender = gender;
+        _profileLoading = false;
+        _profileComplete = profileComplete;
         notifyListeners();
       }
     });
@@ -106,6 +122,7 @@ class AuthProvider extends ChangeNotifier {
         'dateOfBirth': dateOfBirth.trim(),
         'gender': gender.trim(),
         'role': 'client',
+        'profileComplete': true,
         'createdAt': FieldValue.serverTimestamp(),
       }),
       user.sendEmailVerification().catchError((Object error) {
@@ -140,10 +157,37 @@ class AuthProvider extends ChangeNotifier {
       await ref.set({
         'name': user.displayName ?? '',
         'email': user.email ?? '',
+        'phone': '',
+        'dateOfBirth': '',
+        'gender': '',
         'role': 'client',
+        'profileComplete': false,
         'createdAt': FieldValue.serverTimestamp(),
       });
     }
+  }
+
+  Future<void> completeGoogleProfile({
+    required String name,
+    required String phone,
+    required String dateOfBirth,
+    required String gender,
+  }) async {
+    final user = _user;
+    if (user == null || !isGoogleUser) {
+      throw FirebaseAuthException(code: 'user-not-found');
+    }
+    await user.updateDisplayName(name.trim());
+    await _db.collection('users').doc(user.uid).set({
+      'name': name.trim(),
+      'phone': phone.trim(),
+      'dateOfBirth': dateOfBirth.trim(),
+      'gender': gender.trim(),
+      'profileComplete': true,
+    }, SetOptions(merge: true));
+    await user.reload();
+    _user = _auth.currentUser;
+    notifyListeners();
   }
 
   Future<void> sendPasswordReset(String email) =>
